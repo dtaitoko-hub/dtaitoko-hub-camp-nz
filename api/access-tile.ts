@@ -1,0 +1,49 @@
+// GET /api/access-tile?tier=area|fine&z=&x=&y=: public access land for one map tile, as GeoJSON.
+// Herenga ā Nuku don't publish map tiles for this data, so we cut it by tile, simplify it to the
+// tile's resolution and cache it at the edge for a week (the data is updated monthly).
+
+import { arcQueryAll, badRequest, DAY, json, upstreamError } from './_lib/http.js';
+import { ACCESS_LAYERS, ACCESS_SERVICE, TIER_ZOOM } from '../shared/access.js';
+import { tileBounds } from '../shared/geo.js';
+
+interface GeoFeature { type: 'Feature'; geometry: unknown; properties: Record<string, unknown> }
+
+export async function GET(request: Request): Promise<Response> {
+  const url = new URL(request.url);
+  const tier = url.searchParams.get('tier');
+  if (tier !== 'area' && tier !== 'fine') return badRequest('tier must be area or fine');
+  const z = Number(url.searchParams.get('z'));
+  const x = Number(url.searchParams.get('x'));
+  const y = Number(url.searchParams.get('y'));
+  const n = 2 ** z;
+  if (z !== TIER_ZOOM[tier] || !Number.isInteger(x) || !Number.isInteger(y) || x < 0 || y < 0 || x >= n || y >= n) {
+    return badRequest(`z must be ${TIER_ZOOM[tier]} for ${tier}, with x and y inside it`);
+  }
+  const [w, s, e, nth] = tileBounds(z, x, y);
+  // Roughly the size of one screen pixel when the tile is shown at its own zoom plus one.
+  const tolerance = (e - w) / 512;
+  try {
+    const layers = ACCESS_LAYERS.filter((l) => l.tier === tier);
+    const parts = await Promise.all(
+      layers.map((layer) =>
+        arcQueryAll<GeoFeature>(`${ACCESS_SERVICE}/${layer.id}`, {
+          geometry: `${w},${s},${e},${nth}`,
+          geometryType: 'esriGeometryEnvelope',
+          inSR: 4326,
+          outSR: 4326,
+          spatialRel: 'esriSpatialRelIntersects',
+          outFields: 'paa_type',
+          maxAllowableOffset: tolerance,
+          geometryPrecision: 5,
+          resultRecordCount: 2000,
+          f: 'geojson',
+        }, 8).then((fs) =>
+          fs.filter((f) => f.geometry).map((f) => ({ type: 'Feature' as const, geometry: f.geometry, properties: { l: layer.id, t: f.properties?.paa_type ?? null } })),
+        ),
+      ),
+    );
+    return json({ type: 'FeatureCollection', features: parts.flat() }, { browser: DAY, edge: 7 * DAY });
+  } catch (err) {
+    return upstreamError('the public access data', err);
+  }
+}

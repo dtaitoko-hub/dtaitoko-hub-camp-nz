@@ -1,0 +1,69 @@
+import { defineConfig, loadEnv, type Plugin, type ViteDevServer } from 'vite';
+import react from '@vitejs/plugin-react';
+import { VitePWA } from 'vite-plugin-pwa';
+
+/** In development, serve /api/* from the same files Vercel deploys as functions. */
+function devApi(): Plugin {
+  return {
+    name: 'dev-api',
+    configureServer(server: ViteDevServer) {
+      server.middlewares.use(async (req, res, next) => {
+        if (!req.url?.startsWith('/api/')) return next();
+        const name = req.url.split('?')[0].slice('/api/'.length).replace(/[^a-z-]/g, '');
+        try {
+          const mod = await server.ssrLoadModule(`/api/${name}.ts`);
+          const response: Response = await mod.GET(new Request(`http://localhost${req.url}`));
+          res.statusCode = response.status;
+          response.headers.forEach((v, k) => res.setHeader(k, v));
+          res.end(Buffer.from(await response.arrayBuffer()));
+        } catch (err) {
+          next(err);
+        }
+      });
+    },
+  };
+}
+
+const month = 30 * 24 * 3600;
+
+export default defineConfig(({ mode }) => {
+  Object.assign(process.env, loadEnv(mode, process.cwd(), ''));
+  return {
+    plugins: [
+      react(),
+      devApi(),
+      VitePWA({
+        registerType: 'autoUpdate',
+        includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
+        manifest: {
+          name: 'Camp NZ',
+          short_name: 'Camp NZ',
+          description: 'DOC campsites, huts and public access land in New Zealand. Free from Canvasland.',
+          theme_color: '#1B5C42',
+          background_color: '#F4F1EA',
+          display: 'standalone',
+          start_url: '/',
+          icons: [
+            { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
+            { src: 'icon-512.png', sizes: '512x512', type: 'image/png' },
+            { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+          ],
+        },
+        workbox: {
+          navigateFallbackDenylist: [/^\/api\//],
+          runtimeCaching: [
+            { urlPattern: /\/api\/sites$/, handler: 'StaleWhileRevalidate', options: { cacheName: 'sites', expiration: { maxEntries: 2 } } },
+            { urlPattern: /\/api\/alerts$/, handler: 'NetworkFirst', options: { cacheName: 'alerts', networkTimeoutSeconds: 4, expiration: { maxEntries: 2 } } },
+            { urlPattern: /\/api\/weather\?/, handler: 'NetworkFirst', options: { cacheName: 'weather', networkTimeoutSeconds: 6, expiration: { maxEntries: 60, maxAgeSeconds: 3 * 24 * 3600 } } },
+            { urlPattern: /\/api\/access-tile\?/, handler: 'StaleWhileRevalidate', options: { cacheName: 'access-tiles', expiration: { maxEntries: 400, maxAgeSeconds: month } } },
+            { urlPattern: /\/api\/access\?/, handler: 'NetworkFirst', options: { cacheName: 'access', networkTimeoutSeconds: 6, expiration: { maxEntries: 200, maxAgeSeconds: month } } },
+            { urlPattern: /^https:\/\/(basemaps\.linz\.govt\.nz|tile\.openstreetmap\.org)\//, handler: 'CacheFirst', options: { cacheName: 'map-tiles', expiration: { maxEntries: 2000, maxAgeSeconds: month }, cacheableResponse: { statuses: [0, 200] } } },
+            { urlPattern: /^https:\/\/www\.doc\.govt\.nz\/thumbs\//, handler: 'CacheFirst', options: { cacheName: 'photos', expiration: { maxEntries: 150, maxAgeSeconds: month }, cacheableResponse: { statuses: [0, 200] } } },
+            { urlPattern: /^https:\/\/fonts\.(googleapis|gstatic)\.com\//, handler: 'CacheFirst', options: { cacheName: 'fonts', expiration: { maxEntries: 20, maxAgeSeconds: 12 * month }, cacheableResponse: { statuses: [0, 200] } } },
+          ],
+        },
+      }),
+    ],
+    test: { include: ['shared/**/*.test.ts', 'src/**/*.test.ts'] },
+  };
+});
