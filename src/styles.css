@@ -394,7 +394,7 @@ a.item-main { color: inherit; text-decoration: none; display: block; }
   position: absolute; z-index: 1000; left: 15px; right: 15px; bottom: 15px; max-width: 460px;
   background: var(--paper); border: 1px solid var(--ink); box-shadow: 3px 3px 0 var(--rule); padding: 8px 10px 10px;
 }
-.site-card .item-name { font-size: 21px; }
+.site-card .item-name { font-size: 21px; padding-right: 32px; }
 .site-card .close { position: absolute; right: 4px; top: 2px; background: none; border: 0; font-size: 22px; min-width: 40px; min-height: 40px; cursor: pointer; color: var(--ink); }
 .site-card .btn { margin-top: 8px; width: 100%; }
 
