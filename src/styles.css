@@ -224,9 +224,12 @@ p { margin: 0 0 0.6em; }
 .brand-logo-wrap { display: inline-block; line-height: 0; }
 .brand-logo { width: 124px; height: auto; }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) .brand-logo-wrap { background: #f4f1ea; padding: 6px 8px; }
+  :root:not([data-theme='light']) .logo-day { display: none; }
+  :root:not([data-theme='light']) .logo-night { display: inline; }
 }
-:root[data-theme='dark'] .brand-logo-wrap { background: #f4f1ea; padding: 6px 8px; }
+.logo-night { display: none; }
+:root[data-theme='dark'] .logo-day { display: none; }
+:root[data-theme='dark'] .logo-night { display: inline; }
 
 /* Leaflet tweaks for the paper look */
 .leaflet-container { background: var(--paper-2); font-family: var(--font-body); }

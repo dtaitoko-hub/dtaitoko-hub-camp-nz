@@ -3,6 +3,7 @@ import { Link, useLocation } from 'wouter';
 import { APP_NAME, LINKS } from '../config';
 import { useApp, useOnline, useTheme, type ThemeMode } from '../lib/store';
 import logo from '../assets/canvasland-logo.png';
+import logoNight from '../assets/canvasland-logo-night.png';
 
 interface InstallEvent extends Event { prompt: () => Promise<void> }
 
@@ -135,7 +136,8 @@ function Footer() {
       </p>
       <div className="brand">
         <a href={LINKS.canvasland} target="_blank" rel="noreferrer" className="brand-logo-wrap" aria-label="Canvasland, canvas and awning makers since 1987">
-          <img src={logo} alt="Canvasland" className="brand-logo" width={124} height={45} />
+          <img src={logo} alt="Canvasland" className="brand-logo logo-day" width={124} height={45} />
+          <img src={logoNight} alt="" aria-hidden="true" className="brand-logo logo-night" width={124} height={45} />
         </a>
         <div style={{ textAlign: 'right', fontSize: 13 }}>
           <a href={LINKS.canvasland} target="_blank" rel="noreferrer" style={{ fontFamily: 'var(--font-label)', fontWeight: 700, fontSize: 14 }}>canvasland.co.nz</a>
