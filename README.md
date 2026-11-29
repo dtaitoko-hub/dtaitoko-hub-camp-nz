@@ -24,7 +24,7 @@ npm run preview    # production build with offline support, on http://localhost:
 - `shared/`: data normalisation, filters, distance and weather code used by both, with tests.
 - Offline: a service worker keeps the app, the site list, viewed weather, access tiles and map tiles.
 
-See `docs/data-sources.md` for what each source provides, its licence and its limits.
+See `docs/data-sources.md` for what each source provides, its licence and its limits, and `docs/freedom-camping-research.md` for council freedom camping data and other layers.
 
 ## Getting the keys
 

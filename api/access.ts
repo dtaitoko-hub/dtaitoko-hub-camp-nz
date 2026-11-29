@@ -1,10 +1,22 @@
 // GET /api/access?lat=&lon=: what kind of public access land is at this point?
 // Checks the Herenga ā Nuku Public Access Areas layers. If the point isn't inside a large area, looks on or
 // within 20 m for narrow roads, easements and strips, which are easy to miss with a finger tap.
+// Also answers "can I camp here?" and "can I hunt here?" from DOC's freedom camping and hunting areas.
 
 import { arcQueryAll, badRequest, DAY, json, NZ_BOUNDS, numberParam, upstreamError } from './_lib/http.js';
 import { ACCESS_LAYERS, ACCESS_SERVICE, noteFor } from '../shared/access.js';
 import type { AccessAnswer } from '../shared/types.js';
+import {
+  campingAnswer, DOC_FREEDOM_CAMPING, DOC_HUNTING, huntingAnswer, type FreedomCampingRecord, type HuntingRecord,
+} from '../shared/camping.js';
+
+async function firstAt<T>(layerUrl: string, lat: number, lon: number, outFields: string): Promise<T | null> {
+  const fs = await arcQueryAll<{ attributes: T }>(layerUrl, {
+    geometry: `${lon},${lat}`, geometryType: 'esriGeometryPoint', inSR: 4326, spatialRel: 'esriSpatialRelIntersects',
+    outFields, returnGeometry: 'false', resultRecordCount: 5, f: 'json',
+  }, 1);
+  return fs[0]?.attributes ?? null;
+}
 
 interface Attrs { paa_type: string | null; common_name: string | null; managed_by: string | null }
 
@@ -46,13 +58,23 @@ export async function GET(request: Request): Promise<Response> {
   const lo = Math.round(lon * 1e5) / 1e5;
   try {
     // Big areas first (quick); the road layer has 300,000 parcels and is slow, so only check it if needed.
-    let found = await lookup(la, lo, ACCESS_LAYERS.filter((l) => l.tier === 'area').map((l) => l.id), 0);
+    // DOC's camping and hunting layers are small and fast, so ask them at the same time.
+    const [areaHit, fc, hunt] = await Promise.all([
+      lookup(la, lo, ACCESS_LAYERS.filter((l) => l.tier === 'area').map((l) => l.id), 0),
+      firstAt<FreedomCampingRecord>(DOC_FREEDOM_CAMPING, la, lo, 'Name,Site_Category_Type,Condition_1,Condition_2,Condition_3,Condition_4').catch(() => null),
+      firstAt<HuntingRecord>(DOC_HUNTING, la, lo, 'HuntBlockName,HuntStatus,BlockType,HuntingWebPage').catch(() => null),
+    ]);
+    let found = areaHit;
     let nearby = false;
     if (!found) {
       // One check for narrow roads, easements and marginal strips on or within 20 m of the tap.
       found = await lookup(la, lo, ACCESS_LAYERS.filter((l) => l.tier === 'fine' || l.id === 4).map((l) => l.id), 20);
       nearby = !!found;
     }
+    const land = found
+      ? { public: true, group: found.layer.group, managedBy: tidy(found.attrs.managed_by) }
+      : { public: false };
+    const extra = { camping: campingAnswer(fc, land), hunting: huntingAnswer(hunt, land) };
     const answer: AccessAnswer = found
       ? {
           public: true,
@@ -62,8 +84,9 @@ export async function GET(request: Request): Promise<Response> {
           managedBy: tidy(found.attrs.managed_by),
           note: noteFor(found.attrs.paa_type ?? ''),
           nearby,
+          ...extra,
         }
-      : { public: false };
+      : { public: false, ...extra };
     return json(answer, { browser: DAY, edge: 7 * DAY });
   } catch (err) {
     return upstreamError('the public access data', err);

@@ -5,6 +5,7 @@
 import { arcQueryAll, badRequest, DAY, json, upstreamError } from './_lib/http.js';
 import { ACCESS_LAYERS, ACCESS_SERVICE, TIER_ZOOM } from '../shared/access.js';
 import { tileBounds } from '../shared/geo.js';
+import { DOC_FREEDOM_CAMPING, FC_PROHIBITED, FC_RESTRICTED } from '../shared/camping.js';
 
 interface GeoFeature { type: 'Feature'; geometry: unknown; properties: Record<string, unknown> }
 
@@ -44,7 +45,24 @@ export async function GET(request: Request): Promise<Response> {
         ),
       ),
     );
-    return json({ type: 'FeatureCollection', features: parts.flat() }, { browser: DAY, edge: 7 * DAY });
+    // DOC's freedom camping bans and restrictions, drawn on top of the area shading.
+    const fc = tier === 'area'
+      ? await arcQueryAll<GeoFeature>(DOC_FREEDOM_CAMPING, {
+          geometry: `${w},${s},${e},${nth}`, geometryType: 'esriGeometryEnvelope', inSR: 4326, outSR: 4326,
+          spatialRel: 'esriSpatialRelIntersects', outFields: 'OBJECTID,Name,Site_Category_Type',
+          maxAllowableOffset: tolerance / 4, geometryPrecision: 5, f: 'geojson',
+        }, 2).catch(() => [] as GeoFeature[])
+      : [];
+    const fcFeatures = fc.filter((f) => f.geometry).map((f) => ({
+      type: 'Feature' as const,
+      geometry: f.geometry,
+      properties: {
+        l: /prohibit/i.test(String(f.properties?.Site_Category_Type)) ? FC_PROHIBITED : FC_RESTRICTED,
+        id: f.properties?.OBJECTID ?? null,
+        t: f.properties?.Name ?? null,
+      },
+    }));
+    return json({ type: 'FeatureCollection', features: [...parts.flat(), ...fcFeatures] }, { browser: DAY, edge: 7 * DAY });
   } catch (err) {
     return upstreamError('the public access data', err);
   }

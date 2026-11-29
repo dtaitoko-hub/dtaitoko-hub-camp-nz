@@ -3,6 +3,7 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import type { AccessAnswer, Site } from '../../shared/types';
 import { ACCESS_CAVEATS, NOT_PUBLIC_MESSAGE, TIER_ZOOM } from '../../shared/access';
+import { FC_PROHIBITED, FC_RESTRICTED } from '../../shared/camping';
 import { tileFor } from '../../shared/geo';
 import { LINZ_API_KEY } from '../config';
 import { load, save } from '../lib/store';
@@ -64,9 +65,14 @@ function baseLayers(): Record<string, L.TileLayer> {
 function accessStyle(f?: GeoJSON.Feature): L.PathOptions {
   const layer = (f?.properties as { l?: number } | undefined)?.l;
   const area = `rgb(${cssVar('--access-area')})`;
+  if (layer === FC_PROHIBITED) return { color: cssVar('--closed'), weight: 2, opacity: 0.95, fillColor: cssVar('--closed'), fillOpacity: 0.25 };
+  if (layer === FC_RESTRICTED) return { color: cssVar('--caution'), weight: 2, opacity: 0.95, fillOpacity: 0, dashArray: '4 3' };
   if (layer === 1 || layer === 2) return { color: cssVar('--access-line'), weight: 2.5, opacity: 0.9, fillColor: cssVar('--access-line'), fillOpacity: 0.35, dashArray: layer === 1 ? '6 4' : undefined };
   return { color: area, weight: 1, opacity: 0.8, fillColor: area, fillOpacity: 0.28 };
 }
+
+interface NotePart { label: string; title: string; text: string; list?: string[]; link?: string | null; tone?: 'warn' | 'bad' }
+interface Note { title: string; body: string; caution?: string; parts?: NotePart[] }
 
 interface Props {
   sites: Site[];
@@ -92,7 +98,7 @@ export function MapView({ sites, closedIds, selectedId, focus, origin, onSelect 
   const [base, setBase] = useState<string>(() => load('base', 'Topo'));
   const [access, setAccess] = useState<boolean>(() => load('accessOn', false));
   const [zoom, setZoom] = useState(5);
-  const [note, setNote] = useState<{ title: string; body: string; caution?: string } | null>(null);
+  const [note, setNote] = useState<Note | null>(null);
   const onSelectRef = useRef(onSelect);
   onSelectRef.current = onSelect;
 
@@ -108,6 +114,7 @@ export function MapView({ sites, closedIds, selectedId, focus, origin, onSelect 
     accessLayer.current = L.geoJSON(undefined, { style: accessStyle, interactive: false, renderer: L.canvas({ padding: 0.3 }) } as L.GeoJSONOptions);
     m.on('zoomend', () => setZoom(m.getZoom()));
     map.current = m;
+    if (import.meta.env.DEV) (window as unknown as { __map: L.Map }).__map = m; // lets screenshot scripts move the map
     setZoom(m.getZoom());
     return () => { m.remove(); map.current = null; };
   }, []);
@@ -230,8 +237,17 @@ export function MapView({ sites, closedIds, selectedId, focus, origin, onSelect 
       fetch(`/api/access?lat=${lat.toFixed(5)}&lon=${lng.toFixed(5)}`)
         .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
         .then((a: AccessAnswer) => {
+          const parts: NotePart[] = [];
+          if (a.camping) {
+            const c = a.camping;
+            parts.push({ label: 'Camping', title: c.title, text: c.detail, list: c.conditions, link: c.link, tone: c.rule === 'prohibited' ? 'bad' : c.rule === 'restricted' || c.rule === 'council-land' ? 'warn' : undefined });
+          }
+          if (a.hunting) {
+            const h = a.hunting;
+            parts.push({ label: 'Hunting', title: h.title, text: h.detail, link: h.link, tone: h.status === 'prohibited' ? 'bad' : h.status === 'restricted' ? 'warn' : undefined });
+          }
           if (!a.public) {
-            setNote({ title: 'Private land: ask first', body: NOT_PUBLIC_MESSAGE, caution: ACCESS_CAVEATS[3] });
+            setNote({ title: 'Private land: ask first', body: NOT_PUBLIC_MESSAGE, caution: ACCESS_CAVEATS[3], parts: parts.filter((p) => p.label !== 'Camping') });
             return;
           }
           const where = [a.name, a.managedBy ? `managed by ${a.managedBy}` : null].filter(Boolean).join(', ');
@@ -239,6 +255,7 @@ export function MapView({ sites, closedIds, selectedId, focus, origin, onSelect 
             title: `${a.nearby ? 'On or within 20 m of: ' : ''}${a.type}`,
             body: [where, a.note].filter(Boolean).join('. '),
             caution: 'A guide, not a legal survey. Check signs on the ground.',
+            parts,
           });
         })
         .catch(() => setNote({ title: 'Couldn’t check this spot', body: 'You may be offline. Try again when you have signal.' }));
@@ -265,6 +282,7 @@ export function MapView({ sites, closedIds, selectedId, focus, origin, onSelect 
         <span><i className="sym-sq" />Hut</span>
         <span><i className="sym-closed" />Closed</span>
         {access && <span><i className="sym-access" />Public access</span>}
+        {access && <span><i className="sym-nocamp" />No camping</span>}
       </div>
       <div className="map-tools">
         <button className="map-btn" aria-pressed={access} onClick={() => setAccess((v) => !v)}>
@@ -283,7 +301,15 @@ export function MapView({ sites, closedIds, selectedId, focus, origin, onSelect 
               <button className="close" aria-label="Close" onClick={() => setNote(null)}>×</button>
               <span className="label">{note.title}</span>
               {note.body && <span>{note.body.replace(/\.?$/, '.')} </span>}
-              {note.caution && <span className="muted">{note.caution}</span>}
+              {note.parts?.map((p) => (
+                <div key={p.label} className={'note-part' + (p.tone ? ` ${p.tone}` : '')}>
+                  <span className="label">{p.label}: {p.title}</span>
+                  <span>{p.text} </span>
+                  {p.list && p.list.length > 0 && <ul>{p.list.map((x) => <li key={x}>{x}</li>)}</ul>}
+                  {p.link && <a href={p.link} target="_blank" rel="noreferrer">DOC details</a>}
+                </div>
+              ))}
+              {note.caution && <div className="muted" style={{ marginTop: 4 }}>{note.caution}</div>}
             </>
           ) : (
             <span>{accessHint} Tap the map to check a spot.</span>

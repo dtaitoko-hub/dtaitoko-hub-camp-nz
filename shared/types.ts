@@ -1,3 +1,5 @@
+import type { CampingAnswer, HuntingAnswer } from './camping.js';
+
 // Shapes shared by the API server and the app.
 
 export type SiteKind = 'campsite' | 'hut';
@@ -98,6 +100,7 @@ export interface WeatherResponse {
   updated: string | null;
 }
 
-export type AccessAnswer =
+export type AccessAnswer = (
   | { public: true; type: string; group: string; name: string | null; managedBy: string | null; note: string | null; nearby: boolean }
-  | { public: false };
+  | { public: false }
+) & { camping: CampingAnswer; hunting: HuntingAnswer | null };

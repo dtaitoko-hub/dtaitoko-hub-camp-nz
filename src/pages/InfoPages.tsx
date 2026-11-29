@@ -31,10 +31,18 @@ export function AccessPage() {
         <li>Public access doesn’t always mean you can camp, light a fire, hunt or take a dog. Hunting on conservation land needs a DOC permit. Check local rules and signs.</li>
         <li>Leave gates as you find them and keep away from stock, especially at lambing and calving.</li>
       </ul>
+      <h2>Can I camp or hunt here?</h2>
+      <ul>
+        <li><b>Conservation land:</b> you can freedom camp on most of it unless signs say otherwise. DOC bans or restricts camping at some sites, shown red (no camping) or with an amber dashed outline (conditions apply).</li>
+        <li><b>Council land and roads:</b> freedom camping is for certified self-contained vehicles with a green warrant, unless the council’s bylaw says otherwise. Many councils ban it in towns. Check the council’s rules and signs.</li>
+        <li><b>Hunting:</b> tapping conservation land shows whether it’s a DOC recreational hunting area. You need a free DOC hunting permit, and some blocks have dates, ballots or dog conditions.</li>
+        <li><b>Fires:</b> only in fire pits where provided, never during a fire ban. Check <a href="https://www.checkitsalright.nz/" target="_blank" rel="noreferrer">checkitsalright.nz</a> first.</li>
+      </ul>
       <h2>Where this comes from</h2>
       <p>
         Public Access Areas data from <a href={LINKS.herengaANuku} target="_blank" rel="noreferrer">Herenga ā Nuku Aotearoa, the Outdoor Access Commission</a>,
-        built from Toitū Te Whenua LINZ land records, DOC and council information. It’s updated monthly. Their own detailed map is at{' '}
+        built from Toitū Te Whenua LINZ land records, DOC and council information. It’s updated monthly. Camping and hunting areas come from DOC’s
+        freedom camping and recreational hunting open data. Herenga ā Nuku’s own detailed map is at{' '}
         <a href={LINKS.accessMap} target="_blank" rel="noreferrer">herengaanuku.govt.nz/maps</a>.
       </p>
     </div>
@@ -60,6 +68,9 @@ export function CreditsPage() {
         DOC refreshes its open data weekly. Some facility details come from an older DOC layer last updated in April 2026. “Free” is worked out
         from DOC’s categories (Basic campsites and Basic/Bivvy huts are free). Check the DOC page for current fees, facilities and alerts.
       </p>
+
+      <h2>Freedom camping and hunting areas</h2>
+      <p>DOC Freedom Camping Sites and DOC Recreational Permit Hunting Areas, Department of Conservation open data, Creative Commons Attribution 4.0.</p>
 
       <h2>Public access land</h2>
       <p>
