@@ -519,3 +519,8 @@ a.item-main { color: inherit; text-decoration: none; display: block; }
 .layers-panel { z-index: 1200; max-height: 72%; }
 .map-note, .site-card { z-index: 1100; }
 .map-loading { display: flex; align-items: center; justify-content: center; font-family: var(--font-map); font-weight: 600; letter-spacing: 0.06em; color: var(--ink-2); }
+
+/* Council freedom camping spots: a brown tent, matching the map pin */
+.sym-free { display: inline-block; width: 12px; height: 11px; background: #84541f; clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.sym-x.sym-free { background: var(--closed); }
+.council-box { border-left: 4px solid var(--contour); }

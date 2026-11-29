@@ -28,6 +28,8 @@ export const TRACK_COLOUR = '#ffd43b';
 export const FISH_COLOURS = { reserve: '#c0262d', highProtection: '#d9480f', taupo: '#1f5fa8' } as const;
 const PIN_INK = '#1f1e1a';
 const PIN_CLOSED = '#c0262d';
+/** council freedom camping spots: map brown */
+const PIN_FREEDOM = '#84541f';
 const PIN_SELECTED = '#1b5c42';
 const HALO = '#fffdf5';
 
@@ -52,7 +54,7 @@ function baseMaps(): BaseDef[] {
 }
 
 /* ---------- pin icons, drawn once on a canvas (no icon files or fonts needed) ---------- */
-function pinImage(kind: 'camp' | 'hut', fill: string, ring: string, size: number): ImageData {
+function pinImage(kind: 'camp' | 'hut' | 'free', fill: string, ring: string, size: number): ImageData {
   const px = size * 2;
   const c = document.createElement('canvas');
   c.width = c.height = px;
@@ -62,6 +64,13 @@ function pinImage(kind: 'camp' | 'hut', fill: string, ring: string, size: number
   g.beginPath();
   if (kind === 'camp') {
     g.arc(s, s, s * 0.62, 0, Math.PI * 2);
+  } else if (kind === 'free') {
+    // a tent: council freedom camping spot
+    const w = s * 0.72;
+    g.moveTo(s, s - w);
+    g.lineTo(s + w, s + w * 0.75);
+    g.lineTo(s - w, s + w * 0.75);
+    g.closePath();
   } else {
     const w = s * 0.62;
     g.moveTo(s - w, s + w);
@@ -80,10 +89,11 @@ function pinImage(kind: 'camp' | 'hut', fill: string, ring: string, size: number
 }
 
 function addPinImages(m: MLMap) {
-  for (const kind of ['camp', 'hut'] as const) {
-    m.addImage(`${kind}`, pinImage(kind, PIN_INK, HALO, 22), { pixelRatio: 2 });
+  for (const kind of ['camp', 'hut', 'free'] as const) {
+    const ink = kind === 'free' ? PIN_FREEDOM : PIN_INK;
+    m.addImage(`${kind}`, pinImage(kind, ink, HALO, 22), { pixelRatio: 2 });
     m.addImage(`${kind}-closed`, pinImage(kind, PIN_CLOSED, HALO, 22), { pixelRatio: 2 });
-    m.addImage(`${kind}-sel`, pinImage(kind, PIN_INK, PIN_SELECTED, 32), { pixelRatio: 2 });
+    m.addImage(`${kind}-sel`, pinImage(kind, ink, PIN_SELECTED, 32), { pixelRatio: 2 });
     m.addImage(`${kind}-closed-sel`, pinImage(kind, PIN_CLOSED, PIN_SELECTED, 32), { pixelRatio: 2 });
   }
 }
@@ -395,7 +405,7 @@ export function MapView({ sites, closedIds, selectedId, focus, origin, onSelect,
       features: sites.map((s) => ({
         type: 'Feature',
         geometry: { type: 'Point', coordinates: [s.lon, s.lat] },
-        properties: { id: s.id, kind: s.kind === 'hut' ? 'hut' : 'camp', closed: closedIds.has(s.id), sel: s.id === selectedId },
+        properties: { id: s.id, kind: s.kind === 'hut' ? 'hut' : s.kind === 'freedom' ? 'free' : 'camp', closed: closedIds.has(s.id), sel: s.id === selectedId },
       })),
     };
     (m.getSource('sites') as GeoJSONSource).setData(fc);
@@ -628,6 +638,7 @@ export function MapView({ sites, closedIds, selectedId, focus, origin, onSelect,
           <div className="lp-section lp-pins">
             <span className="key"><i className="sym-circle" />Campsite</span>
             <span className="key"><i className="sym-sq" />Hut</span>
+            <span className="key"><i className="sym-free" />Council freedom camping</span>
             <span className="key"><i className="sym-closed" />Closed</span>
           </div>
         </div>

@@ -1,6 +1,7 @@
-// GET /api/sites: every DOC campsite and hut, normalised. Cached at the edge for a day.
+// GET /api/sites: every DOC campsite and hut, normalised, plus council-listed freedom camping spots. Cached at the edge for a day.
 
 import { arcQueryAll, DAY, json, upstreamError } from './_lib/http.js';
+import { COUNCIL_SITES } from '../shared/councils.js';
 import { buildSites, compactJson, type ArcFeature, type DetailRecord, type OpenRecord } from '../shared/normalise.js';
 
 const DOC = 'https://services1.arcgis.com/3JjYDyG3oajxU6HO/ArcGIS/rest/services';
@@ -16,10 +17,11 @@ export async function GET(): Promise<Response> {
     ]);
     const sites = buildSites({ campOpen, hutOpen, campDetail, hutDetail });
     if (sites.length < 100) throw new Error(`only ${sites.length} sites returned`);
+    sites.push(...COUNCIL_SITES);
     const body = compactJson({
       sites,
       fetched: new Date().toISOString(),
-      source: 'Department of Conservation: DOC Campsites and DOC Huts open data (CC BY 4.0)',
+      source: 'Department of Conservation: DOC Campsites and DOC Huts open data (CC BY 4.0); council freedom camping spots from Taupō District Council',
     });
     return json(body, { raw: true, browser: 3600, edge: DAY });
   } catch (err) {

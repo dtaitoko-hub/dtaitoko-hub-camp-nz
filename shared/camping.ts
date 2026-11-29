@@ -5,6 +5,8 @@
 // to certified self-contained vehicles unless a council bylaw says otherwise; green warrants have been
 // required for all vehicles since 7 June 2026.
 
+import { councilFor } from './councils.js';
+
 export const DOC_SERVICES = 'https://services1.arcgis.com/3JjYDyG3oajxU6HO/ArcGIS/rest/services';
 export const DOC_FREEDOM_CAMPING = `${DOC_SERVICES}/DOC_FreedomCampingSites/FeatureServer/0`;
 export const DOC_HUNTING = `${DOC_SERVICES}/DOC_Recreational_Hunting_Areas/FeatureServer/0`;
@@ -104,13 +106,15 @@ export function campingAnswer(fc: FreedomCampingRecord | null, land: LandAtPoint
     };
   }
   if (isCouncilLand(land)) {
-    const council = /council/i.test(land.managedBy ?? '') ? land.managedBy : 'the local council';
+    const known = councilFor(land.managedBy);
+    const council = known?.name ?? (/council/i.test(land.managedBy ?? '') ? land.managedBy : 'the local council');
     return {
       rule: 'council-land',
       title: 'Council rules apply',
-      detail: `Freedom camping on council land and roads is for certified self-contained vehicles (green warrant) only, unless ${council}’s bylaw says otherwise. Many councils ban it in towns and at busy spots. Check ${council}’s freedom camping rules and signs.`,
+      detail: `Freedom camping on council land and roads is for certified self-contained vehicles (green warrant) only, unless ${council}’s bylaw says otherwise. Many councils ban it in towns and at busy spots. Check ${council}’s freedom camping rules and signs.`
+        + (known ? ` ${known.note}` : ''),
       conditions: [],
-      link: null,
+      link: known?.page ?? null,
     };
   }
   return {

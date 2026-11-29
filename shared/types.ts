@@ -3,7 +3,8 @@ import type { FishingAnswer } from './fishing.js';
 
 // Shapes shared by the API server and the app.
 
-export type SiteKind = 'campsite' | 'hut';
+/** freedom = a council-listed freedom camping spot (not DOC) */
+export type SiteKind = 'campsite' | 'hut' | 'freedom';
 
 /** yes = allowed (incl. on a leash), permit = only with a DOC permit, no = not allowed, null = not stated */
 export type DogRule = 'yes' | 'permit' | 'no' | null;

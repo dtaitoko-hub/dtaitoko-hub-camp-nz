@@ -84,8 +84,8 @@ export function applyFilters(sites: Site[], state: FilterState, alerts: Record<s
   const wantHut = !!state.ticks.huts;
   return sites.filter((s) => {
     if (wantCamp !== wantHut) {
-      if (wantCamp && s.kind !== 'campsite') return false;
-      if (wantHut && s.kind !== 'hut') return false;
+      if (wantCamp && s.kind === 'hut') return false;
+      if (wantHut && s.kind !== 'hut') return false; // campsites includes council freedom spots
     }
     if (state.region && s.region !== state.region) return false;
     if (q && !fold(`${s.name} ${s.place ?? ''}`).includes(q)) return false;

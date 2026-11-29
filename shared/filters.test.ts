@@ -75,3 +75,15 @@ describe('sortByDistance', () => {
 describe('fold', () => {
   it('removes macrons', () => expect(fold('Ōtaki Māori')).toBe('otaki maori'));
 });
+
+describe('council freedom camping spots', () => {
+  it('are free, count as campsites, and are left out of huts', async () => {
+    const { COUNCIL_SITES } = await import('./councils.js');
+    const { applyFilters, EMPTY_FILTERS } = await import('./filters.js');
+    expect(COUNCIL_SITES).toHaveLength(3);
+    const f = (ticks: Record<string, boolean>) => applyFilters(COUNCIL_SITES, { ...EMPTY_FILTERS, ticks });
+    expect(f({ campsites: true })).toHaveLength(3);
+    expect(f({ huts: true })).toHaveLength(0);
+    expect(f({ free: true, driveIn: true })).toHaveLength(3);
+  });
+});
