@@ -6,7 +6,7 @@ export const ACCESS_SERVICE =
 export interface AccessLayer {
   id: number;
   group: string;
-  /** large areas shown from zoom 11; narrow strips and roads from zoom 14 */
+  /** large areas shown from zoom 10; narrow strips and paper roads from zoom 12 */
   tier: 'area' | 'fine';
 }
 
@@ -20,7 +20,7 @@ export const ACCESS_LAYERS: AccessLayer[] = [
 ];
 
 /** Tile zoom used to fetch each tier, so tiles are shared between users and cache well. */
-export const TIER_ZOOM = { area: 11, fine: 14 } as const;
+export const TIER_ZOOM = { area: 10, fine: 12 } as const;
 
 const NOTES: Record<string, string> = {
   'Unformed Legal Road Parcel':

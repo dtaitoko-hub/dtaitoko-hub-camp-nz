@@ -123,9 +123,13 @@ function accessColour(layer?: number): string {
   }
 }
 
+/** Marginal strips: the public access corridors along rivers, lakes and the coast. */
+const isMarginalStrip = (f?: GeoJSON.Feature) => /^marginal strip/i.test(String((f?.properties as { t?: string } | undefined)?.t ?? ''));
+
 function accessStyle(f?: GeoJSON.Feature): L.PathOptions {
   const layer = (f?.properties as { l?: number } | undefined)?.l;
   const c = accessColour(layer);
+  if (isMarginalStrip(f)) return { color: ACCESS_COLOURS.conservation, weight: 3.5, opacity: 1, fillColor: ACCESS_COLOURS.conservation, fillOpacity: 0.5 };
   if (layer === FC_PROHIBITED) return { color: c, weight: 3, opacity: 1, fillColor: c, fillOpacity: 0.3 };
   if (layer === FC_RESTRICTED) return { color: c, weight: 3, opacity: 1, fillOpacity: 0, dashArray: '6 4' };
   if (layer === 1) return { color: c, weight: 4, opacity: 1, fillColor: c, fillOpacity: 0.45, dashArray: '8 5' };
@@ -138,7 +142,7 @@ function accessStyle(f?: GeoJSON.Feature): L.PathOptions {
 const CASED = new Set<number>([1, 2, FC_PROHIBITED, FC_RESTRICTED]);
 function casingStyle(f?: GeoJSON.Feature): L.PathOptions {
   const layer = (f?.properties as { l?: number } | undefined)?.l;
-  const w = layer === 1 ? 4 : layer === 2 || layer === FC_PROHIBITED || layer === FC_RESTRICTED ? 3.5 : 2.5;
+  const w = layer === 1 ? 4 : layer === 2 || layer === FC_PROHIBITED || layer === FC_RESTRICTED || isMarginalStrip(f) ? 3.5 : 2.5;
   return { color: '#fffdf5', weight: w + 3, opacity: 0.85, fill: false };
 }
 
@@ -206,7 +210,7 @@ export function MapView({ sites, closedIds, selectedId, focus, origin, onSelect,
     const accessRenderer = L.canvas({ padding: 0.3, pane: 'access' });
     casingLayer.current = L.geoJSON(undefined, {
       style: casingStyle, interactive: false, renderer: accessRenderer, pane: 'access',
-      filter: (f: GeoJSON.Feature) => CASED.has((f.properties as { l?: number } | null)?.l ?? 0),
+      filter: (f: GeoJSON.Feature) => CASED.has((f.properties as { l?: number } | null)?.l ?? 0) || isMarginalStrip(f),
     } as L.GeoJSONOptions);
     accessLayer.current = L.geoJSON(undefined, { style: accessStyle, interactive: false, renderer: accessRenderer, pane: 'access' } as L.GeoJSONOptions);
     m.on('zoomend', () => setZoom(m.getZoom()));
@@ -489,7 +493,8 @@ export function MapView({ sites, closedIds, selectedId, focus, origin, onSelect,
             <span><i className="sym-fill" style={{ ['--c' as string]: ACCESS_COLOURS.conservation }} />Conservation</span>
             <span><i className="sym-fill" style={{ ['--c' as string]: ACCESS_COLOURS.reserve }} />Reserve</span>
             <span><i className="sym-fill" style={{ ['--c' as string]: ACCESS_COLOURS.council }} />Council park</span>
-            <span><i className="sym-line" style={{ ['--c' as string]: ACCESS_COLOURS.easement }} />Strip/easement</span>
+            <span><i className="sym-line" style={{ ['--c' as string]: ACCESS_COLOURS.conservation }} />Marginal strip</span>
+            <span><i className="sym-line" style={{ ['--c' as string]: ACCESS_COLOURS.easement }} />Esplanade/easement</span>
             <span><i className="sym-line dashed" style={{ ['--c' as string]: ACCESS_COLOURS.paperRoad }} />Paper road</span>
             <span><i className="sym-fill" style={{ ['--c' as string]: ACCESS_COLOURS.noCamping }} />No camping</span>
           {accessHint && <span className="key-hint">{accessHint} Tap the map to check a spot.</span>}
