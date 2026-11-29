@@ -349,3 +349,17 @@ body {
 
 /* The pin dropped where you tap with "Can I go here?" on */
 .tap-pin { color: var(--contour, #96622a); background: none; border: 0; filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.35)); }
+
+/* Compact list rows, so the list doesn't go on for ever */
+.item-main { padding: 7px 6px 7px 8px; }
+.item-name { font-size: 19px; line-height: 1.15; }
+.item-meta { font-size: 14px; margin-top: 0; }
+.item-facts { margin-top: 2px; font-size: 13px; }
+.item-go { width: 46px; }
+.to-top {
+  position: fixed; z-index: 1100; right: 14px; bottom: calc(14px + env(safe-area-inset-bottom));
+  min-height: 44px; padding: 8px 14px; cursor: pointer;
+  background: var(--ink); color: var(--paper); border: 1px solid var(--ink);
+  font-family: var(--font-map); font-weight: 700; font-size: 15px; letter-spacing: 0.08em; text-transform: uppercase;
+  box-shadow: 3px 3px 0 var(--rule);
+}

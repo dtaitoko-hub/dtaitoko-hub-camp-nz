@@ -61,7 +61,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [gps, setGps] = useState<GpsState>('idle');
   const [filters, setFilters] = useState<FilterState>(EMPTY_FILTERS);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [shown, setShown] = useState(60);
+  const [shown, setShown] = useState(20);
 
   useEffect(() => {
     let stop = false;

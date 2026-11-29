@@ -7,7 +7,7 @@ import { applyFilters, EMPTY_FILTERS, FILTER_KEYS, FILTER_LABELS, fold, hasActiv
 import { formatDistance } from '../../shared/geo';
 import type { Site } from '../../shared/types';
 
-const PAGE = 60;
+const PAGE = 20;
 
 export function Home() {
   const app = useApp();
@@ -53,6 +53,7 @@ export function Home() {
         origin={origin}
         onSelect={selectFromMap}
       />
+      <BackToTop />
       <div className="wrap">
         <div className="bar">
           <label className="sr-only" htmlFor="q">Search by name</label>
@@ -129,14 +130,30 @@ export function Home() {
               </ul>
             )}
             {rows.length > shown && (
-              <button className="btn more" onClick={() => setShown(shown + PAGE * 2)}>
-                Show more ({rows.length - shown} to go)
+              <button className="btn more" onClick={() => setShown(shown + PAGE)}>
+                Show {Math.min(PAGE, rows.length - shown)} more ({rows.length - shown} further away)
               </button>
             )}
           </>
         )}
       </div>
     </>
+  );
+}
+
+function BackToTop() {
+  const [show, setShow] = useState(false);
+  useEffect(() => {
+    const on = () => setShow(window.scrollY > window.innerHeight * 1.2);
+    on();
+    window.addEventListener('scroll', on, { passive: true });
+    return () => window.removeEventListener('scroll', on);
+  }, []);
+  if (!show) return null;
+  return (
+    <button className="to-top" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>
+      ↑ Top
+    </button>
   );
 }
 
