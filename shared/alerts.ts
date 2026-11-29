@@ -1,9 +1,23 @@
 import type { Alert } from './types.js';
 
-/** One entry from DOC API v2 /campsites/alerts or /huts/alerts. */
+/**
+ * One entry from DOC API v2 /campsites/alerts or /huts/alerts.
+ * DOC's endpoint docs are only visible after signing in, so the parser also accepts likely variations
+ * in field names; scripts/check-doc-api.mjs prints the real shape once a key is available.
+ */
 export interface DocAlertGroup {
-  assetId: number | string;
-  alerts?: { displayDate?: string | null; heading?: string | null; detail?: string | null }[] | null;
+  assetId?: number | string;
+  id?: number | string;
+  alerts?: DocAlert[] | null;
+}
+type DocAlert = Record<string, unknown>;
+
+function text(a: DocAlert, ...keys: string[]): string {
+  for (const k of keys) {
+    const v = a[k];
+    if (typeof v === 'string' && v.trim()) return v;
+  }
+  return '';
 }
 
 export function stripHtml(html: string): string {
@@ -28,17 +42,26 @@ export function isClosure(heading: string, detail: string): boolean {
   return /^(this|the) (campsite|hut|site) (is|has been) closed\b/i.test(detail.trim());
 }
 
-export function parseDocAlerts(groups: DocAlertGroup[]): Record<string, Alert[]> {
+/** Accepts an array of groups, or an object wrapping one (e.g. { items: [...] }). */
+export function parseDocAlerts(body: unknown): Record<string, Alert[]> {
+  const groups: DocAlertGroup[] = Array.isArray(body)
+    ? body
+    : body && typeof body === 'object'
+      ? ((Object.values(body).find(Array.isArray) as DocAlertGroup[] | undefined) ?? [])
+      : [];
   const out: Record<string, Alert[]> = {};
-  for (const g of groups ?? []) {
-    const list = (g.alerts ?? [])
+  for (const g of groups) {
+    const id = g.assetId ?? g.id;
+    if (id == null) continue;
+    const list = (Array.isArray(g.alerts) ? g.alerts : [])
       .map((a) => {
-        const heading = stripHtml(a.heading ?? '');
-        const detail = stripHtml(a.detail ?? '');
-        return { heading, detail, date: a.displayDate ?? null, closure: isClosure(heading, detail) };
+        const heading = stripHtml(text(a, 'heading', 'title', 'name'));
+        const detail = stripHtml(text(a, 'detail', 'description', 'body', 'text'));
+        const date = text(a, 'displayDate', 'date', 'startDate', 'publishDate') || null;
+        return { heading, detail, date, closure: isClosure(heading, detail) };
       })
       .filter((a) => a.heading || a.detail);
-    if (list.length) out[String(g.assetId)] = [...(out[String(g.assetId)] ?? []), ...list];
+    if (list.length) out[String(id)] = [...(out[String(id)] ?? []), ...list];
   }
   return out;
 }

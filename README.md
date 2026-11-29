@@ -26,6 +26,13 @@ npm run preview    # production build with offline support, on http://localhost:
 
 See `docs/data-sources.md` for what each source provides, its licence and its limits.
 
+## Getting the keys
+
+1. **DOC API key** (free): register at https://api.doc.govt.nz (Register, top right), then on the APIs page subscribe your key to the campsites and huts APIs. Copy the key from your dashboard. Questions: apisupport@doc.govt.nz. Check it with `DOC_API_KEY=… npm run check-doc-api`.
+2. **LINZ Basemaps key** (free): email basemaps@linz.govt.nz asking for Developer access for a public web app at camping.canvasland.co.nz. Developer keys don't expire and can be locked to that domain. Guide: https://basemaps.linz.govt.nz/docs/user-guide/_get-started/
+3. **MET Norway**: no key. Their terms (https://api.met.no/doc/TermsOfService) need a User-Agent naming the app with a contact address: set `WEATHER_USER_AGENT`.
+4. **Vercel**: sign up at https://vercel.com, "Add New… Project", import this GitHub repo, set the variables below, then add the domain under Settings, Domains.
+
 ## Settings (Vercel environment variables)
 
 | Name | Where | What |

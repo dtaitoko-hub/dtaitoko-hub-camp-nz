@@ -20,6 +20,12 @@ describe('alerts', () => {
     expect(Object.keys(out)).toEqual(['123']);
     expect(out['123'][0]).toEqual({ heading: 'Hut closed', detail: 'Slip on the track.\nDo not go.', date: '2026-11-20', closure: true });
   });
+  it('copes with other likely field names and a wrapped list', () => {
+    const out = parseDocAlerts({ items: [{ id: 9, alerts: [{ title: 'Flooding', description: 'Road closed at the ford.', date: '2026-11-01' }] }] });
+    expect(out['9'][0]).toMatchObject({ heading: 'Flooding', detail: 'Road closed at the ford.', date: '2026-11-01', closure: false });
+    expect(parseDocAlerts(null)).toEqual({});
+    expect(parseDocAlerts([{ alerts: [{ heading: 'No id' }] }])).toEqual({});
+  });
   it('strips html', () => expect(stripHtml('a<br/>b &amp; c')).toBe('a\nb & c'));
 });
 

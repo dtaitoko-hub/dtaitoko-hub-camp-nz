@@ -51,7 +51,8 @@ export function CreditsPage() {
 
       <h2>Campsites, huts and alerts</h2>
       <p>
-        Department of Conservation (DOC), from DOC’s <i>DOC Campsites</i> and <i>DOC Huts</i> open data. © Crown, licensed under{' '}
+        Crown Copyright: Department of Conservation Te Papa Atawhai {new Date().getFullYear()}. From DOC’s <i>DOC Campsites</i> and <i>DOC Huts</i> open data
+        and the DOC API, licensed under{' '}
         <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">Creative Commons Attribution 4.0</a>.
         {fetched && <> Data fetched {new Date(fetched).toLocaleString('en-NZ', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Pacific/Auckland' })} and may now be out of date.</>}
       </p>

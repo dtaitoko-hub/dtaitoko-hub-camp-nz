@@ -10,7 +10,7 @@ Each source below was checked live from the build environment. "Use" says how th
 | `DOC_Huts_Open_Data` ("DOC Huts") | DOC_admin | 963 | Same structure and same limits. Has hut type (Standard, Great Walk, Bivvy…), bunks, open/closed. |
 | `DOC_Campsites` / `DOC_Huts` | DOC_admin | 312 / 1,429 | Full facility lists, region, DOC page link, bookable, dogs, vehicle access. **Marked "Deprecated Dataset"** and last loaded 21 April 2026. `free` is empty for every record. |
 | `Camping_WFL1` (services6.arcgis.com/NIWVPpy3nWPIOE2J) | A council account (art trails, cycleways, community boards) | 315 | **Not DOC's.** A copy of the deprecated DOC layer. Do not use. |
-| DOC API v2 (api.doc.govt.nz) | DOC | n/a | Live; returns 403 without a key. Needed for full facilities, fees and **alerts/closures**. |
+| DOC API v2 (api.doc.govt.nz) | DOC | n/a | Live; returns 403 without a key. Needed for full facilities, fees and **alerts/closures**. Free: register at https://api.doc.govt.nz, then subscribe the key to the campsites and huts APIs. Endpoint docs are only visible after signing in. DOC says a "substantive update" of the APIs is due in the first quarter of 2027. Terms allow reuse in apps that promote DOC campsites, huts and tracks; credit "Crown Copyright: Department of Conservation Te Papa Atawhai [year]". |
 
 Licence: Creative Commons Attribution 4.0 International. Attribution must be in words ("Department of Conservation"), not the DOC emblem or NZ Government logo. Must state when the data was acquired and that it may be out of date.
 
@@ -43,4 +43,4 @@ Works for NZ; the response includes an `Expires` header for caching. Has tempera
 
 ## Base map: LINZ Basemaps
 
-**A key is required.** Tiles without one return 400 "API Key Invalid: missing". LINZ offers a free key (a 90-day developer key from basemaps.linz.govt.nz, or a permanent key by asking LINZ). Licence CC BY 4.0, credit "Toitū Te Whenua LINZ".
+**A key is required.** Tiles without one return 400 "API Key Invalid: missing". Standard keys are issued automatically by the Basemaps website but expire after 90 days and are capped at 1,000 requests a minute. For a public app, email basemaps@linz.govt.nz for Developer access: free, keys don't expire, and they can be locked to our domain. Licence CC BY 4.0, credit "Toitū Te Whenua LINZ".
