@@ -1,0 +1,25 @@
+import { Route, Switch } from 'wouter';
+import { AppProvider } from './lib/store';
+import { Layout } from './components/Layout';
+import { Home } from './pages/Home';
+import { SitePage } from './pages/SitePage';
+import { AccessPage, AwningCarePage, CreditsPage } from './pages/InfoPages';
+
+export default function App() {
+  return (
+    <AppProvider>
+      <Layout>
+        <Switch>
+          <Route path="/"><Home /></Route>
+          <Route path="/site/:id">{(p) => <SitePage id={p.id} />}</Route>
+          <Route path="/access"><AccessPage /></Route>
+          <Route path="/credits"><CreditsPage /></Route>
+          <Route path="/awning-care"><AwningCarePage /></Route>
+          <Route>
+            <div className="wrap"><p className="empty">Page not found. <a href="/">Back to all campsites and huts</a>.</p></div>
+          </Route>
+        </Switch>
+      </Layout>
+    </AppProvider>
+  );
+}

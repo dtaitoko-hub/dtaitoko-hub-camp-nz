@@ -27,18 +27,20 @@ export async function GET(request: Request): Promise<Response> {
     const parts = await Promise.all(
       layers.map((layer) =>
         arcQueryAll<GeoFeature>(`${ACCESS_SERVICE}/${layer.id}`, {
+          // Formed roads are obvious on the ground and would cover the map; only shade unformed ("paper") roads.
+          where: layer.id === 1 ? "paa_type = 'Unformed Legal Road Parcel'" : '1=1',
           geometry: `${w},${s},${e},${nth}`,
           geometryType: 'esriGeometryEnvelope',
           inSR: 4326,
           outSR: 4326,
           spatialRel: 'esriSpatialRelIntersects',
-          outFields: 'paa_type',
+          outFields: 'OBJECTID,paa_type',
           maxAllowableOffset: tolerance,
           geometryPrecision: 5,
           resultRecordCount: 2000,
           f: 'geojson',
         }, 8).then((fs) =>
-          fs.filter((f) => f.geometry).map((f) => ({ type: 'Feature' as const, geometry: f.geometry, properties: { l: layer.id, t: f.properties?.paa_type ?? null } })),
+          fs.filter((f) => f.geometry).map((f) => ({ type: 'Feature' as const, geometry: f.geometry, properties: { l: layer.id, id: f.properties?.OBJECTID ?? null, t: f.properties?.paa_type ?? null } })),
         ),
       ),
     );

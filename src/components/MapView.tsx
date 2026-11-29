@@ -1,0 +1,295 @@
+import { useEffect, useRef, useState } from 'react';
+import L from 'leaflet';
+import 'leaflet/dist/leaflet.css';
+import type { AccessAnswer, Site } from '../../shared/types';
+import { ACCESS_CAVEATS, NOT_PUBLIC_MESSAGE, TIER_ZOOM } from '../../shared/access';
+import { tileFor } from '../../shared/geo';
+import { LINZ_API_KEY } from '../config';
+import { load, save } from '../lib/store';
+
+/* ---------- campsite circles and hut squares, drawn on one canvas so 1,300 pins stay fast ---------- */
+type Shape = 'circle' | 'sq';
+interface ShapeOptions extends L.CircleMarkerOptions { shape: Shape }
+
+const ShapeMarker = L.CircleMarker.extend({
+  _updatePath(this: L.CircleMarker & { _renderer: any; _point: L.Point; _radius: number; options: ShapeOptions; _empty(): boolean }) {
+    const r = this._renderer;
+    if (!r._drawing || this._empty()) return;
+    if (this.options.shape === 'circle') { r._updateCircle(this); return; }
+    const p = this._point;
+    const s = this._radius;
+    const ctx: CanvasRenderingContext2D = r._ctx;
+    ctx.beginPath();
+    ctx.rect(p.x - s * 0.85, p.y - s * 0.85, s * 1.7, s * 1.7);
+    r._fillStroke(ctx, this);
+  },
+}) as unknown as new (latlng: L.LatLngExpression, options: ShapeOptions) => L.CircleMarker;
+
+function cssVar(name: string): string {
+  return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+}
+
+function pinStyle(selected: boolean, closed: boolean): L.CircleMarkerOptions {
+  return {
+    radius: selected ? 9 : 5.5,
+    color: selected ? cssVar('--brand') : cssVar('--paper'),
+    weight: selected ? 3 : 1,
+    fillColor: closed ? cssVar('--closed') : cssVar('--ink'),
+    fillOpacity: 1,
+    interactive: true,
+    bubblingMouseEvents: false,
+  };
+}
+
+/* ---------- base maps ---------- */
+function baseLayers(): Record<string, L.TileLayer> {
+  if (LINZ_API_KEY) {
+    const linz = (set: string, ext: string) =>
+      L.tileLayer(`https://basemaps.linz.govt.nz/v1/tiles/${set}/WebMercatorQuad/{z}/{x}/{y}.${ext}?api=${LINZ_API_KEY}`, {
+        maxZoom: 18,
+        attribution: '<a href="https://www.linz.govt.nz/" target="_blank" rel="noreferrer">Toitū Te Whenua LINZ</a> CC BY 4.0',
+      });
+    return { Topo: linz('topo-raster', 'webp'), Aerial: linz('aerial', 'webp') };
+  }
+  // Development fallback only: production uses LINZ Basemaps.
+  return {
+    Map: L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 18,
+      attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a>',
+    }),
+  };
+}
+
+/* ---------- public access shading, fetched tile by tile from our server ---------- */
+function accessStyle(f?: GeoJSON.Feature): L.PathOptions {
+  const layer = (f?.properties as { l?: number } | undefined)?.l;
+  const area = `rgb(${cssVar('--access-area')})`;
+  if (layer === 1 || layer === 2) return { color: cssVar('--access-line'), weight: 2.5, opacity: 0.9, fillColor: cssVar('--access-line'), fillOpacity: 0.35, dashArray: layer === 1 ? '6 4' : undefined };
+  return { color: area, weight: 1, opacity: 0.8, fillColor: area, fillOpacity: 0.28 };
+}
+
+interface Props {
+  sites: Site[];
+  closedIds: Set<string>;
+  selectedId: string | null;
+  focus: { id: string; n: number } | null;
+  origin: { lat: number; lon: number } | null;
+  onSelect: (id: string) => void;
+}
+
+const NZ_CENTRE: L.LatLngTuple = [-41.0, 173.5];
+
+export function MapView({ sites, closedIds, selectedId, focus, origin, onSelect }: Props) {
+  const el = useRef<HTMLDivElement>(null);
+  const map = useRef<L.Map | null>(null);
+  const pins = useRef(new Map<string, L.CircleMarker>());
+  const pinLayer = useRef<L.LayerGroup | null>(null);
+  const bases = useRef<Record<string, L.TileLayer>>({});
+  const accessLayer = useRef<L.GeoJSON | null>(null);
+  const loadedTiles = useRef(new Set<string>());
+  const drawnFeatures = useRef(new Set<string>());
+  const youMarker = useRef<L.CircleMarker | null>(null);
+  const [base, setBase] = useState<string>(() => load('base', 'Topo'));
+  const [access, setAccess] = useState<boolean>(() => load('accessOn', false));
+  const [zoom, setZoom] = useState(5);
+  const [note, setNote] = useState<{ title: string; body: string; caution?: string } | null>(null);
+  const onSelectRef = useRef(onSelect);
+  onSelectRef.current = onSelect;
+
+  // Create the map once.
+  useEffect(() => {
+    if (!el.current || map.current) return;
+    const m = L.map(el.current, { preferCanvas: true, zoomControl: true, attributionControl: true, minZoom: 4, maxZoom: 18, tap: true } as L.MapOptions);
+    m.setView(NZ_CENTRE, 5);
+    m.attributionControl.setPrefix('');
+    m.attributionControl.addAttribution('DOC, Herenga ā Nuku');
+    bases.current = baseLayers();
+    pinLayer.current = L.layerGroup().addTo(m);
+    accessLayer.current = L.geoJSON(undefined, { style: accessStyle, interactive: false, renderer: L.canvas({ padding: 0.3 }) } as L.GeoJSONOptions);
+    m.on('zoomend', () => setZoom(m.getZoom()));
+    map.current = m;
+    setZoom(m.getZoom());
+    return () => { m.remove(); map.current = null; };
+  }, []);
+
+  // Base map choice.
+  useEffect(() => {
+    const m = map.current;
+    if (!m) return;
+    const names = Object.keys(bases.current);
+    const chosen = bases.current[base] ? base : names[0];
+    for (const [n, l] of Object.entries(bases.current)) {
+      if (n === chosen) l.addTo(m);
+      else l.remove();
+    }
+    save('base', chosen);
+  }, [base]);
+
+  // Pins.
+  useEffect(() => {
+    const layer = pinLayer.current;
+    if (!layer) return;
+    layer.clearLayers();
+    pins.current.clear();
+    for (const s of sites) {
+      const mk = new ShapeMarker([s.lat, s.lon], { ...pinStyle(false, closedIds.has(s.id)), shape: s.kind === 'hut' ? 'sq' : 'circle' });
+      mk.on('click', () => onSelectRef.current(s.id));
+      mk.bindTooltip(s.name, { direction: 'top', offset: [0, -6] });
+      mk.addTo(layer);
+      pins.current.set(s.id, mk);
+    }
+  }, [sites, closedIds]);
+
+  // Highlight the selected pin.
+  useEffect(() => {
+    for (const [id, mk] of pins.current) {
+      const sel = id === selectedId;
+      mk.setStyle(pinStyle(sel, closedIds.has(id)));
+      mk.setRadius(sel ? 9 : 5.5);
+      if (sel) mk.bringToFront();
+    }
+  }, [selectedId, closedIds, sites]);
+
+  // Centre on a site when the list asks.
+  useEffect(() => {
+    const m = map.current;
+    const s = focus && sites.find((x) => x.id === focus.id);
+    if (!m || !s) return;
+    m.setView([s.lat, s.lon], Math.max(m.getZoom(), 11), { animate: true });
+  }, [focus, sites]);
+
+  // Show "you are here" and frame the nearest sites when the origin changes.
+  const framed = useRef<string | null>(null);
+  useEffect(() => {
+    const m = map.current;
+    if (!m) return;
+    youMarker.current?.remove();
+    if (!origin) return;
+    youMarker.current = L.circleMarker([origin.lat, origin.lon], { radius: 7, color: cssVar('--paper'), weight: 2, fillColor: cssVar('--brand'), fillOpacity: 1, interactive: false }).addTo(m);
+    const key = `${origin.lat.toFixed(3)},${origin.lon.toFixed(3)}`;
+    if (framed.current === key || !sites.length) return;
+    framed.current = key;
+    const near = [...sites]
+      .map((s) => ({ s, d: (s.lat - origin.lat) ** 2 + ((s.lon - origin.lon) * Math.cos((origin.lat * Math.PI) / 180)) ** 2 }))
+      .sort((a, b) => a.d - b.d)
+      .slice(0, 8);
+    const b = L.latLngBounds([[origin.lat, origin.lon], ...near.map(({ s }) => [s.lat, s.lon] as L.LatLngTuple)]);
+    m.fitBounds(b, { padding: [24, 24], maxZoom: 11 });
+  }, [origin, sites]);
+
+  // Public access layer: load tiles for the view, answer taps.
+  useEffect(() => {
+    const m = map.current;
+    const layer = accessLayer.current;
+    if (!m || !layer) return;
+    save('accessOn', access);
+    if (!access) {
+      layer.remove();
+      setNote(null);
+      return;
+    }
+    layer.addTo(m);
+    layer.bringToBack();
+
+    const fetchVisible = () => {
+      const z = m.getZoom();
+      const b = m.getBounds();
+      for (const tier of ['area', 'fine'] as const) {
+        const tz = TIER_ZOOM[tier];
+        if (z < tz) continue;
+        const a = tileFor(b.getNorth(), b.getWest(), tz);
+        const c = tileFor(b.getSouth(), b.getEast(), tz);
+        for (let x = a.x; x <= c.x; x++) {
+          for (let y = a.y; y <= c.y; y++) {
+            const key = `${tier}/${x}/${y}`;
+            if (loadedTiles.current.has(key)) continue;
+            loadedTiles.current.add(key);
+            fetch(`/api/access-tile?tier=${tier}&z=${tz}&x=${x}&y=${y}`)
+              .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+              .then((fc: GeoJSON.FeatureCollection) => {
+                // Big parks cross many tiles: draw each one once so overlaps don't shade darker.
+                const fresh = fc.features.filter((f) => {
+                  const p = f.properties as { l: number; id: number | null };
+                  if (p.id == null) return true;
+                  const k = `${p.l}:${p.id}`;
+                  if (drawnFeatures.current.has(k)) return false;
+                  drawnFeatures.current.add(k);
+                  return true;
+                });
+                if (fresh.length) layer.addData({ type: 'FeatureCollection', features: fresh } as GeoJSON.FeatureCollection);
+              })
+              .catch(() => loadedTiles.current.delete(key));
+          }
+        }
+      }
+    };
+
+    const onTap = (e: L.LeafletMouseEvent) => {
+      const { lat, lng } = e.latlng;
+      setNote({ title: 'Checking this spot…', body: '' });
+      fetch(`/api/access?lat=${lat.toFixed(5)}&lon=${lng.toFixed(5)}`)
+        .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+        .then((a: AccessAnswer) => {
+          if (!a.public) {
+            setNote({ title: 'Private land: ask first', body: NOT_PUBLIC_MESSAGE, caution: ACCESS_CAVEATS[3] });
+            return;
+          }
+          const where = [a.name, a.managedBy ? `managed by ${a.managedBy}` : null].filter(Boolean).join(', ');
+          setNote({
+            title: `${a.nearby ? 'On or within 20 m of: ' : ''}${a.type}`,
+            body: [where, a.note].filter(Boolean).join('. '),
+            caution: 'A guide, not a legal survey. Check signs on the ground.',
+          });
+        })
+        .catch(() => setNote({ title: 'Couldn’t check this spot', body: 'You may be offline. Try again when you have signal.' }));
+    };
+
+    fetchVisible();
+    m.on('moveend', fetchVisible);
+    m.on('click', onTap);
+    return () => {
+      m.off('moveend', fetchVisible);
+      m.off('click', onTap);
+    };
+  }, [access]);
+
+  const baseNames = Object.keys(bases.current);
+  const accessHint =
+    access && zoom < TIER_ZOOM.area ? 'Zoom in to see public access land.' : access && zoom < TIER_ZOOM.fine ? 'Zoom in further for roads, strips and easements.' : null;
+
+  return (
+    <div className="map-shell">
+      <div ref={el} className="map" role="application" aria-label="Map of campsites and huts" />
+      <div className="legend" aria-hidden="true">
+        <span><i className="sym-circle" />Campsite</span>
+        <span><i className="sym-sq" />Hut</span>
+        <span><i className="sym-closed" />Closed</span>
+        {access && <span><i className="sym-access" />Public access</span>}
+      </div>
+      <div className="map-tools">
+        <button className="map-btn" aria-pressed={access} onClick={() => setAccess((v) => !v)}>
+          {access ? 'Access on' : 'Can I go here?'}
+        </button>
+        {baseNames.length > 1 && (
+          <button className="map-btn" onClick={() => setBase((b) => (b === baseNames[0] ? baseNames[1] : baseNames[0]))}>
+            {base === baseNames[0] ? baseNames[1] : baseNames[0]}
+          </button>
+        )}
+      </div>
+      {(note || accessHint) && (
+        <div className="map-note" role="status" aria-live="polite">
+          {note ? (
+            <>
+              <button className="close" aria-label="Close" onClick={() => setNote(null)}>×</button>
+              <span className="label">{note.title}</span>
+              {note.body && <span>{note.body.replace(/\.?$/, '.')} </span>}
+              {note.caution && <span className="muted">{note.caution}</span>}
+            </>
+          ) : (
+            <span>{accessHint} Tap the map to check a spot.</span>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

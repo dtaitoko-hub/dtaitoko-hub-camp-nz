@@ -1,6 +1,6 @@
 // GET /api/access?lat=&lon=: what kind of public access land is at this point?
-// Checks all Herenga ā Nuku Public Access Areas layers. If the point isn't inside one, looks within
-// 20 m for narrow roads, easements and strips that are easy to miss with a finger tap.
+// Checks the Herenga ā Nuku Public Access Areas layers. If the point isn't inside a large area, looks on or
+// within 20 m for narrow roads, easements and strips, which are easy to miss with a finger tap.
 
 import { arcQueryAll, badRequest, DAY, json, NZ_BOUNDS, numberParam, upstreamError } from './_lib/http.js';
 import { ACCESS_LAYERS, ACCESS_SERVICE, noteFor } from '../shared/access.js';
@@ -45,9 +45,11 @@ export async function GET(request: Request): Promise<Response> {
   const la = Math.round(lat * 1e5) / 1e5; // about 1 m
   const lo = Math.round(lon * 1e5) / 1e5;
   try {
-    let found = await lookup(la, lo, ACCESS_LAYERS.map((l) => l.id), 0);
+    // Big areas first (quick); the road layer has 300,000 parcels and is slow, so only check it if needed.
+    let found = await lookup(la, lo, ACCESS_LAYERS.filter((l) => l.tier === 'area').map((l) => l.id), 0);
     let nearby = false;
     if (!found) {
+      // One check for narrow roads, easements and marginal strips on or within 20 m of the tap.
       found = await lookup(la, lo, ACCESS_LAYERS.filter((l) => l.tier === 'fine' || l.id === 4).map((l) => l.id), 20);
       nearby = !!found;
     }

@@ -39,7 +39,7 @@ export function numberParam(url: URL, name: string, min: number, max: number): n
 /** NZ mainland and offshore islands, generously. */
 export const NZ_BOUNDS = { minLat: -53, maxLat: -28, minLon: 165, maxLon: 180 };
 
-export async function fetchJson<T>(url: string, init: RequestInit = {}, timeoutMs = 20000): Promise<T> {
+export async function fetchJson<T>(url: string, init: RequestInit = {}, timeoutMs = 25000): Promise<T> {
   const res = await fetch(url, { ...init, signal: AbortSignal.timeout(timeoutMs) });
   if (!res.ok) throw new Error(`${res.status} ${res.statusText} from ${new URL(url).host}`);
   return (await res.json()) as T;

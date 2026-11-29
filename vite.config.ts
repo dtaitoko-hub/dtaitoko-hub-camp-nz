@@ -1,17 +1,21 @@
-import { defineConfig, loadEnv, type Plugin, type ViteDevServer } from 'vite';
+import { createServer, defineConfig, loadEnv, type Plugin, type ViteDevServer } from 'vite';
+import type { IncomingMessage, ServerResponse } from 'node:http';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 
-/** In development, serve /api/* from the same files Vercel deploys as functions. */
+/** In development and preview, serve /api/* from the same files Vercel deploys as functions. */
 function devApi(): Plugin {
-  return {
-    name: 'dev-api',
-    configureServer(server: ViteDevServer) {
-      server.middlewares.use(async (req, res, next) => {
+  let dev: ViteDevServer | null = null;
+  const load = async (file: string) => {
+    if (!dev) dev = await createServer({ server: { middlewareMode: true }, appType: 'custom', configFile: false });
+    return dev.ssrLoadModule(file);
+  };
+  const handler = (ssrLoad: (file: string) => Promise<Record<string, any>>) =>
+      async (req: IncomingMessage, res: ServerResponse, next: (err?: unknown) => void) => {
         if (!req.url?.startsWith('/api/')) return next();
         const name = req.url.split('?')[0].slice('/api/'.length).replace(/[^a-z-]/g, '');
         try {
-          const mod = await server.ssrLoadModule(`/api/${name}.ts`);
+          const mod = await ssrLoad(`/api/${name}.ts`);
           const response: Response = await mod.GET(new Request(`http://localhost${req.url}`));
           res.statusCode = response.status;
           response.headers.forEach((v, k) => res.setHeader(k, v));
@@ -19,7 +23,14 @@ function devApi(): Plugin {
         } catch (err) {
           next(err);
         }
-      });
+      };
+  return {
+    name: 'dev-api',
+    configureServer(server) {
+      server.middlewares.use(handler((f) => server.ssrLoadModule(f)));
+    },
+    configurePreviewServer(server) {
+      server.middlewares.use(handler(load));
     },
   };
 }
