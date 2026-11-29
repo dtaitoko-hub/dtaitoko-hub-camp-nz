@@ -4,9 +4,47 @@ import 'leaflet/dist/leaflet.css';
 import type { AccessAnswer, Site } from '../../shared/types';
 import { ACCESS_CAVEATS, NOT_PUBLIC_MESSAGE, TIER_ZOOM } from '../../shared/access';
 import { FC_PROHIBITED, FC_RESTRICTED } from '../../shared/camping';
+import { describeTrack, OVERLAY_ZOOM, type HuntingProps, type OverlayKind, type TrackProps } from '../../shared/doclayers';
 import { tileFor } from '../../shared/geo';
 import { LINZ_API_KEY } from '../config';
 import { load, save } from '../lib/store';
+
+/* ---------- DOC overlays: hunting areas and tracks ---------- */
+export const HUNT_COLOURS = { permitted: '#e8590c', restricted: '#a86a00', prohibited: '#4a4a4a' } as const;
+export const TRACK_COLOUR = '#ffd43b';
+
+function huntStyle(f?: GeoJSON.Feature): L.PathOptions {
+  const p = f?.properties as HuntingProps | undefined;
+  const ballot = /roar|ballot/i.test(p?.b ?? '');
+  if (p?.s === 'prohibited') return { color: HUNT_COLOURS.prohibited, weight: 1.5, opacity: 0.9, fillColor: HUNT_COLOURS.prohibited, fillOpacity: 0.32 };
+  if (p?.s === 'restricted') return { color: HUNT_COLOURS.restricted, weight: 2, opacity: 0.95, dashArray: '6 4', fillColor: HUNT_COLOURS.restricted, fillOpacity: 0.16 };
+  return { color: HUNT_COLOURS.permitted, weight: ballot ? 2.5 : 1.5, opacity: 0.95, dashArray: ballot ? '2 5' : undefined, fillColor: HUNT_COLOURS.permitted, fillOpacity: 0.18 };
+}
+
+function trackStyle(f?: GeoJSON.Feature): L.PathOptions {
+  const p = f?.properties as TrackProps | undefined;
+  return p?.open === false
+    ? { color: '#c0262d', weight: 3, opacity: 1, dashArray: '5 5' }
+    : { color: TRACK_COLOUR, weight: 3.5, opacity: 1 };
+}
+/** The track closest to a tap, if it's within about a finger's width. */
+function nearestTrack(m: L.Map, at: L.Point, lines: { p: TrackProps; parts: L.LatLng[][] }[]): TrackProps | null {
+  const bounds = m.getBounds().pad(0.1);
+  let best: { p: TrackProps; d: number } | null = null;
+  for (const { p, parts } of lines) {
+    for (const part of parts) {
+      if (!part.some((ll) => bounds.contains(ll))) continue;
+      const pts = part.map((ll) => m.latLngToContainerPoint(ll));
+      for (let i = 1; i < pts.length; i++) {
+        const d = L.LineUtil.pointToSegmentDistance(at, pts[i - 1], pts[i]);
+        if (d <= 18 && (!best || d < best.d)) best = { p, d };
+      }
+    }
+  }
+  return best?.p ?? null;
+}
+
+const trackCasingStyle = (): L.PathOptions => ({ color: '#1f1e1a', weight: 6.5, opacity: 0.85 });
 
 /* Leaflet can run one last canvas redraw after the map has been removed (leaving the page): skip it. */
 const canvasProto = L.Canvas.prototype as unknown as { _redraw: () => void; _ctx?: unknown; _map?: unknown; _redrawRequest: unknown };
@@ -172,7 +210,6 @@ export function MapView({ sites, closedIds, selectedId, focus, origin, onSelect,
   const clusterLayer = useRef<L.LayerGroup | null>(null);
   const pinMode = useRef<'pins' | 'clusters' | null>(null);
   const renderPins = useRef<() => void>(() => {});
-  const accessTap = useRef<((e: L.LeafletMouseEvent) => void) | null>(null);
   // Pins are drawn small but tappable from about 50px across: canvas hit-testing with a generous tolerance.
   const pinRenderer = useRef<L.Canvas>(L.canvas({ tolerance: 18, padding: 0.5 }));
   const bases = useRef<Record<string, L.TileLayer>>({});
@@ -184,6 +221,17 @@ export function MapView({ sites, closedIds, selectedId, focus, origin, onSelect,
   const tapPin = useRef<L.Marker | null>(null);
   const [base, setBase] = useState<string>(() => load('base', 'Topo'));
   const [access, setAccess] = useState<boolean>(() => load('accessOn', false));
+  const [hunting, setHunting] = useState<boolean>(() => load('huntingOn', false));
+  const [tracks, setTracks] = useState<boolean>(() => load('tracksOn', false));
+  const huntLayer = useRef<L.GeoJSON | null>(null);
+  const trackLayer = useRef<L.GeoJSON | null>(null);
+  const trackCasing = useRef<L.GeoJSON | null>(null);
+  const trackLines = useRef<{ p: TrackProps; parts: L.LatLng[][] }[]>([]);
+  const overlayTiles = useRef(new Set<string>());
+  const overlayDrawn = useRef(new Set<string>());
+  const landTap = useRef<(e: L.LeafletMouseEvent) => void>(() => {});
+  const onOff = useRef({ access: false, hunting: false, tracks: false });
+  onOff.current = { access, hunting, tracks };
   const [zoom, setZoom] = useState(5);
   const [note, setNote] = useState<Note | null>(null);
   const onSelectRef = useRef(onSelect);
@@ -213,6 +261,17 @@ export function MapView({ sites, closedIds, selectedId, focus, origin, onSelect,
       filter: (f: GeoJSON.Feature) => CASED.has((f.properties as { l?: number } | null)?.l ?? 0) || isMarginalStrip(f),
     } as L.GeoJSONOptions);
     accessLayer.current = L.geoJSON(undefined, { style: accessStyle, interactive: false, renderer: accessRenderer, pane: 'access' } as L.GeoJSONOptions);
+    // Hunting areas under the access shading; tracks above it. Neither takes taps (the map handles them).
+    const huntPane = m.createPane('hunt');
+    huntPane.style.zIndex = '340';
+    huntPane.style.pointerEvents = 'none';
+    const trackPane = m.createPane('tracks');
+    trackPane.style.zIndex = '370';
+    trackPane.style.pointerEvents = 'none';
+    huntLayer.current = L.geoJSON(undefined, { style: huntStyle, interactive: false, pane: 'hunt', renderer: L.canvas({ padding: 0.3, pane: 'hunt' }) } as L.GeoJSONOptions);
+    const trackRenderer = L.canvas({ padding: 0.3, pane: 'tracks' });
+    trackCasing.current = L.geoJSON(undefined, { style: trackCasingStyle, interactive: false, pane: 'tracks', renderer: trackRenderer } as L.GeoJSONOptions);
+    trackLayer.current = L.geoJSON(undefined, { style: trackStyle, interactive: false, pane: 'tracks', renderer: trackRenderer } as L.GeoJSONOptions);
     m.on('zoomend', () => setZoom(m.getZoom()));
     // Every tap on the map comes here: the nearest pin within TAP_RADIUS wins; otherwise, with
     // "Can I go here?" on, answer for that spot; otherwise close any open card.
@@ -230,13 +289,34 @@ export function MapView({ sites, closedIds, selectedId, focus, origin, onSelect,
         onSelectRef.current(best.id);
         return;
       }
-      if (accessTap.current) accessTap.current(e);
+      if (onOff.current.tracks) {
+        const t = nearestTrack(m, e.containerPoint, trackLines.current);
+        if (t) {
+          onSelectRef.current(null);
+          tapPin.current?.remove();
+          tapPin.current = null;
+          setNote({
+            title: `${t.open ? 'DOC track' : 'DOC track: closed'}`,
+            body: t.n,
+            parts: [{
+              label: t.open ? 'Track' : 'Closed',
+              title: t.open ? 'Open' : 'Check DOC alerts',
+              text: describeTrack(t),
+              link: `https://www.doc.govt.nz/search-results/?keywords=${encodeURIComponent(t.n)}`,
+              tone: t.open ? undefined : 'bad',
+            }],
+            caution: 'Track lines are approximate. Check DOC for current conditions before you go.',
+          });
+          return;
+        }
+      }
+      if (onOff.current.access || onOff.current.hunting) landTap.current(e);
       else onSelectRef.current(null);
     });
     const ro = new ResizeObserver(() => { m.invalidateSize(); renderPins.current(); });
     ro.observe(el.current);
     map.current = m;
-    if (import.meta.env.DEV) (window as unknown as { __map: L.Map }).__map = m; // lets screenshot scripts move the map
+    if (import.meta.env.DEV) Object.assign(window, { __map: m, __tracks: trackLines.current }); // for test scripts
     setZoom(m.getZoom());
     return () => { ro.disconnect(); m.remove(); map.current = null; };
   }, []);
@@ -429,7 +509,17 @@ export function MapView({ sites, closedIds, selectedId, focus, origin, onSelect,
       }
     };
 
-    const onTap = (e: L.LeafletMouseEvent) => {
+    fetchVisible();
+    m.on('moveend', fetchVisible);
+    return () => {
+      m.off('moveend', fetchVisible);
+    };
+  }, [access]);
+
+  // Tap on land with access or hunting on: drop a pin and answer for that spot.
+  landTap.current = (e: L.LeafletMouseEvent) => {
+      const m = map.current;
+      if (!m) return;
       const { lat, lng } = e.latlng;
       onSelectRef.current(null);
       // Drop a pin so you can see exactly which spot the answer is about.
@@ -465,45 +555,117 @@ export function MapView({ sites, closedIds, selectedId, focus, origin, onSelect,
           });
         })
         .catch(() => setNote({ title: 'Couldn’t check this spot', body: 'You may be offline. Try again when you have signal.' }));
-    };
+  };
 
+  // DOC hunting areas and tracks: load tiles for the view while switched on.
+  useEffect(() => {
+    const m = map.current;
+    if (!m) return;
+    save('huntingOn', hunting);
+    save('tracksOn', tracks);
+    const want: [OverlayKind, boolean, L.GeoJSON[]][] = [
+      ['hunting', hunting, [huntLayer.current!]],
+      ['tracks', tracks, [trackCasing.current!, trackLayer.current!]],
+    ];
+    for (const [, on, layers] of want) for (const l of layers) (on ? l.addTo(m) : l.remove());
+    if (!hunting && !tracks) return;
+    const fetchVisible = () => {
+      const b = m.getBounds();
+      for (const [kind, on, layers] of want) {
+        const tz = OVERLAY_ZOOM[kind];
+        if (!on || m.getZoom() < tz) continue;
+        const a = tileFor(b.getNorth(), b.getWest(), tz);
+        const c = tileFor(b.getSouth(), b.getEast(), tz);
+        for (let x = a.x; x <= c.x; x++) {
+          for (let y = a.y; y <= c.y; y++) {
+            const key = `${kind}/${x}/${y}`;
+            if (overlayTiles.current.has(key)) continue;
+            overlayTiles.current.add(key);
+            fetch(`/api/doc-tile?layer=${kind}&z=${tz}&x=${x}&y=${y}`)
+              .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+              .then((fc: GeoJSON.FeatureCollection) => {
+                const fresh = fc.features.filter((f) => {
+                  const k = `${kind}:${(f.properties as { id: number }).id}`;
+                  if (overlayDrawn.current.has(k)) return false;
+                  overlayDrawn.current.add(k);
+                  return true;
+                });
+                if (!fresh.length) return;
+                const fcol = { type: 'FeatureCollection', features: fresh } as GeoJSON.FeatureCollection;
+                for (const l of layers) l.addData(fcol);
+                if (kind === 'tracks') {
+                  for (const f of fresh) {
+                    const g = f.geometry;
+                    const lines = g.type === 'LineString' ? [g.coordinates] : g.type === 'MultiLineString' ? g.coordinates : [];
+                    trackLines.current.push({ p: f.properties as TrackProps, parts: lines.map((ln) => ln.map(([lo, la]) => L.latLng(la, lo))) });
+                  }
+                }
+              })
+              .catch(() => overlayTiles.current.delete(key));
+          }
+        }
+      }
+    };
     fetchVisible();
     m.on('moveend', fetchVisible);
-    accessTap.current = onTap;
-    return () => {
-      m.off('moveend', fetchVisible);
-      accessTap.current = null;
-    };
-  }, [access]);
+    return () => { m.off('moveend', fetchVisible); };
+  }, [hunting, tracks]);
 
   const baseNames = Object.keys(bases.current);
   const accessHint =
     access && zoom < TIER_ZOOM.area ? 'Zoom in to see public access land.' : access && zoom < TIER_ZOOM.fine ? 'Zoom in further for roads, strips and easements.' : null;
+  const overlayNames = [hunting && 'hunting areas', tracks && 'tracks'].filter(Boolean).join(' and ');
+  const overlayHint =
+    accessHint ??
+    (overlayNames && zoom < OVERLAY_ZOOM.hunting ? `Zoom in to see ${overlayNames}.` : null) ??
+    (access || hunting ? 'Tap the map to check a spot.' : tracks ? 'Tap a track for details.' : null);
 
   return (
-    <div className={'map-shell' + (access ? ' access-on' : '')} hidden={!visible}>
+    <div className={'map-shell' + (access || hunting ? ' access-on' : '')} hidden={!visible}>
       <div ref={el} className="map" role="application" aria-label="Map of campsites and huts" />
       <div className="legend" aria-hidden="true">
         <span><i className="sym-circle" />Campsite</span>
         <span><i className="sym-sq" />Hut</span>
         <span><i className="sym-closed" />Closed</span>
       </div>
-      {access && !note && !card && (
+      {(access || hunting || tracks) && !note && !card && (
         <div className="legend legend-access">
-            <span><i className="sym-fill" style={{ ['--c' as string]: ACCESS_COLOURS.conservation }} />Conservation</span>
-            <span><i className="sym-fill" style={{ ['--c' as string]: ACCESS_COLOURS.reserve }} />Reserve</span>
-            <span><i className="sym-fill" style={{ ['--c' as string]: ACCESS_COLOURS.council }} />Council park</span>
-            <span><i className="sym-line" style={{ ['--c' as string]: ACCESS_COLOURS.conservation }} />Marginal strip</span>
-            <span><i className="sym-line" style={{ ['--c' as string]: ACCESS_COLOURS.easement }} />Esplanade/easement</span>
-            <span><i className="sym-line dashed" style={{ ['--c' as string]: ACCESS_COLOURS.paperRoad }} />Paper road</span>
-            <span><i className="sym-fill" style={{ ['--c' as string]: ACCESS_COLOURS.noCamping }} />No camping</span>
-          {accessHint && <span className="key-hint">{accessHint} Tap the map to check a spot.</span>}
+          {access && (
+            <>
+              <span><i className="sym-fill" style={{ ['--c' as string]: ACCESS_COLOURS.conservation }} />Conservation</span>
+              <span><i className="sym-fill" style={{ ['--c' as string]: ACCESS_COLOURS.reserve }} />Reserve</span>
+              <span><i className="sym-fill" style={{ ['--c' as string]: ACCESS_COLOURS.council }} />Council park</span>
+              <span><i className="sym-line" style={{ ['--c' as string]: ACCESS_COLOURS.conservation }} />Marginal strip</span>
+              <span><i className="sym-line" style={{ ['--c' as string]: ACCESS_COLOURS.easement }} />Esplanade/easement</span>
+              <span><i className="sym-line dashed" style={{ ['--c' as string]: ACCESS_COLOURS.paperRoad }} />Paper road</span>
+              <span><i className="sym-fill" style={{ ['--c' as string]: ACCESS_COLOURS.noCamping }} />No camping</span>
+            </>
+          )}
+          {hunting && (
+            <>
+              <span><i className="sym-fill" style={{ ['--c' as string]: HUNT_COLOURS.permitted }} />Hunt with permit</span>
+              <span><i className="sym-fill dotted" style={{ ['--c' as string]: HUNT_COLOURS.permitted }} />Roar/ballot</span>
+              <span><i className="sym-fill dashed" style={{ ['--c' as string]: HUNT_COLOURS.restricted }} />Restricted</span>
+              <span><i className="sym-fill" style={{ ['--c' as string]: HUNT_COLOURS.prohibited }} />No hunting</span>
+            </>
+          )}
+          {tracks && (
+            <>
+              <span><i className="sym-track" />DOC track</span>
+              <span><i className="sym-line dashed" style={{ ['--c' as string]: '#c0262d' }} />Track closed</span>
+            </>
+          )}
+          {overlayHint && <span className="key-hint">{overlayHint}</span>}
         </div>
       )}
       <div className="map-tools">
         <button className="map-btn" aria-pressed={access} onClick={() => setAccess((v) => !v)}>
           {access ? 'Access on' : 'Can I go here?'}
         </button>
+        <div className="base-switch" role="group" aria-label="DOC layers">
+          <button aria-pressed={hunting} onClick={() => setHunting((v) => !v)}>Hunting</button>
+          <button aria-pressed={tracks} onClick={() => setTracks((v) => !v)}>Tracks</button>
+        </div>
         {baseNames.length > 1 && (
           <div className="base-switch" role="group" aria-label="Map style">
             {baseNames.map((n) => (

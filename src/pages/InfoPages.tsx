@@ -69,8 +69,8 @@ export function CreditsPage() {
         from DOC’s categories (Basic campsites and Basic/Bivvy huts are free). Check the DOC page for current fees, facilities and alerts.
       </p>
 
-      <h2>Freedom camping and hunting areas</h2>
-      <p>DOC Freedom Camping Sites and DOC Recreational Permit Hunting Areas, Department of Conservation open data, Creative Commons Attribution 4.0.</p>
+      <h2>Freedom camping, hunting areas and tracks</h2>
+      <p>DOC Freedom Camping Sites, DOC Recreational Permit Hunting Areas and DOC Tracks, Department of Conservation open data, Creative Commons Attribution 4.0. Track lines are approximate.</p>
 
       <h2>Public access land</h2>
       <p>

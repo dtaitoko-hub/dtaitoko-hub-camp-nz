@@ -60,3 +60,19 @@ describe('huntingAnswer', () => {
     expect(huntingAnswer(null, privateLand)).toBeNull();
   });
 });
+
+describe('DOC tracks', () => {
+  it('reads track details and leaves out non-public tracks', async () => {
+    const { trackProps, describeTrack } = await import('./doclayers.js');
+    const p = trackProps({
+      OBJECTID: 7, TechObjectName: 'The Sisters Track',
+      CharName2: 'USER_STATUS', CharValue2: 'OPEN', CharName3: 'WEB_CATEGORY_TRACK', CharValue3: 'Tramping track',
+      CharName4: 'WEB_WALKING_DURATION', CharValue4: '1-4 hours', CharName6: 'WEB_DOGS_ALLOWED', CharValue6: 'Dogs with DOC permit -hunting',
+      CharName7: 'WEB_TRACK_TYPE', CharValue7: 'One way', CharName14: 'PUBLIC_USE', CharValue14: 'Yes',
+    })!;
+    expect(p).toMatchObject({ n: 'The Sisters Track', open: true, c: 'Tramping track' });
+    expect(describeTrack(p)).toBe('Tramping track · walking time 1-4 hours · one way · Dogs with DOC permit (hunting)');
+    expect(trackProps({ OBJECTID: 8, TechObjectName: 'x', CharName2: 'USER_STATUS', CharValue2: 'CLSD' })!.open).toBe(false);
+    expect(trackProps({ OBJECTID: 9, CharName14: 'PUBLIC_USE', CharValue14: 'No' })).toBeNull();
+  });
+});
