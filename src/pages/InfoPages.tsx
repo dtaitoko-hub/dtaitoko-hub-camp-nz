@@ -90,9 +90,15 @@ export function CreditsPage() {
         Attribution 4.0: NZ Topo and aerial photos. The Shaded map is <a href="https://opentopomap.org" target="_blank" rel="noreferrer">OpenTopoMap</a> (CC BY-SA), map data © OpenStreetMap contributors and SRTM.
       </p>
 
+      <h2>Council freedom camping</h2>
+      <p>
+        The brown tent pins are freedom camping spots councils list themselves. So far that’s Taupō District Council’s three
+        spots, from the council’s public map data (checked November 2026). The rules for each spot are the council’s: follow its page and the signs.
+      </p>
+
       <h2>What’s not here (yet)</h2>
       <p>
-        Council freedom camping sites aren’t in one national feed, so they aren’t included. Try{' '}
+        Most councils’ freedom camping sites aren’t in a national feed, so they aren’t included yet. Try{' '}
         <a href={LINKS.rankers} target="_blank" rel="noreferrer">Rankers</a> for those. Tracks, reviews and alerts on your phone may come later.
       </p>
       <p className="muted">DOC’s name and logo belong to DOC. {APP_NAME} isn’t made by or endorsed by DOC or Herenga ā Nuku.</p>

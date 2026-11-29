@@ -31,7 +31,7 @@ function dogText(s: Site): string {
     case 'yes': return 'Dogs allowed (keep under control; check DOC page for leash rules)';
     case 'permit': return 'Dogs only with a DOC permit';
     case 'no': return 'No dogs';
-    default: return 'Not stated: check with DOC';
+    default: return s.kind === 'freedom' ? 'Not stated: check the council page' : 'Not stated: check with DOC';
   }
 }
 
@@ -65,15 +65,21 @@ export function SitePage({ id }: { id: string }) {
     <div className="wrap">
       <Link href="/" className="back">‹ All campsites and huts</Link>
       <header className="site-head">
-        <span className="kind">{site.kind === 'hut' ? 'DOC hut' : 'DOC campsite'}{site.category ? ` · ${site.category}` : ''}</span>
+        <span className="kind">{site.kind === 'freedom' ? 'Council freedom camping' : site.kind === 'hut' ? 'DOC hut' : 'DOC campsite'}{site.category ? ` · ${site.category}` : ''}</span>
         <h1>{site.name}</h1>
         <div className="muted">
           {[site.place, site.region, km != null ? `${formatDistance(km)} from ${origin!.label}` : null].filter(Boolean).join(' · ')}
         </div>
       </header>
 
-      {/* Alerts and closures first */}
-      {closed || siteAlerts.length > 0 ? (
+      {/* Alerts and closures first; council spots get the council's rules instead */}
+      {site.kind === 'freedom' ? (
+        <section className="alert-box warn council-box" aria-labelledby="alerts-h">
+          <h2 id="alerts-h">Council rules: read before you go</h2>
+          <p>Certified self-contained vehicles only (green warrant), unless the council says otherwise. Rules on how many nights you can stay, where to park and closures for events are set by {site.category ?? 'the council'}.</p>
+          <p style={{ margin: 0 }}>{site.docUrl ? <a href={site.docUrl} target="_blank" rel="noreferrer">Check the council’s freedom camping page</a> : 'Check the council’s freedom camping page'} and the signs on site.</p>
+        </section>
+      ) : closed || siteAlerts.length > 0 ? (
         <section className={'alert-box' + (closed ? '' : ' warn')} aria-labelledby="alerts-h">
           <h2 id="alerts-h">{closed ? 'Closed' : 'DOC alerts: read before you go'}</h2>
           {site.status === 'closed' && <p><b>DOC lists this {site.kind} as closed.</b> Check the DOC page for details and reopening dates.</p>}
@@ -101,7 +107,7 @@ export function SitePage({ id }: { id: string }) {
       <div className="actions">
         <a className="btn btn-link" href={directionsUrl(site)} target="_blank" rel="noreferrer">Directions</a>
         {site.docUrl
-          ? <a className="btn btn-link" href={site.docUrl} target="_blank" rel="noreferrer">DOC page</a>
+          ? <a className="btn btn-link" href={site.docUrl} target="_blank" rel="noreferrer">{site.kind === 'freedom' ? 'Council page' : 'DOC page'}</a>
           : <a className="btn btn-link" href={`https://www.doc.govt.nz/search-results/?keywords=${encodeURIComponent(site.name)}`} target="_blank" rel="noreferrer">Find on DOC</a>}
         {site.bookable && <a className="btn btn-link" style={{ gridColumn: '1 / -1' }} href={LINKS.docBookings} target="_blank" rel="noreferrer">Book with DOC</a>}
       </div>
@@ -117,7 +123,7 @@ export function SitePage({ id }: { id: string }) {
         <h2>Fees and booking</h2>
         <dl className="dl">
           <dt>Fees</dt><dd>{feeText(site)}</dd>
-          <dt>Booking</dt><dd>{site.bookable === true ? 'Book ahead with DOC' : site.bookable === false ? 'No booking: first come, first served' : 'Check DOC page'}</dd>
+          <dt>Booking</dt><dd>{site.kind === 'freedom' ? 'No booking: first come, first served' : site.bookable === true ? 'Book ahead with DOC' : site.bookable === false ? 'No booking: first come, first served' : 'Check DOC page'}</dd>
           {site.kind === 'hut' && site.bunks != null && <><dt>Bunks</dt><dd>{site.bunks}</dd></>}
           {site.kind === 'campsite' && (site.unpoweredSites || site.poweredSites) ? (
             <><dt>Sites</dt><dd>{[site.poweredSites ? `${site.poweredSites} powered` : null, site.unpoweredSites ? `${site.unpoweredSites} unpowered` : null].filter(Boolean).join(', ')}</dd></>
@@ -130,7 +136,9 @@ export function SitePage({ id }: { id: string }) {
       <section className="section">
         <h2>Facilities</h2>
         {site.facilityList.length === 0 ? (
-          <p className="muted">DOC doesn’t list facilities for this {site.kind}. Check the DOC page.</p>
+          <p className="muted">{site.kind === 'freedom'
+            ? 'The council doesn’t list facilities for this spot. Bring everything you need and take your rubbish with you.'
+            : `DOC doesn’t list facilities for this ${site.kind}. Check the DOC page.`}</p>
         ) : (
           <>
             <ul className="facts">

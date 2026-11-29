@@ -61,6 +61,9 @@ export default defineConfig(({ mode }) => {
           ],
         },
         workbox: {
+          // .mjs covers the map engine's worker; the map engine itself is about 1.4 MB unzipped.
+          globPatterns: ['**/*.{js,mjs,css,html,png,svg,webmanifest}'],
+          maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
           navigateFallbackDenylist: [/^\/api\//],
           runtimeCaching: [
             { urlPattern: /\/api\/sites$/, handler: 'StaleWhileRevalidate', options: { cacheName: 'sites', expiration: { maxEntries: 2 } } },
