@@ -88,6 +88,7 @@ export function Home() {
             </button>
             {active && <button className="btn quiet" onClick={clear}>Clear</button>}
           </div>
+          <QuickChips />
 
           {showFilters && (
             <div className="filters" id="filters">
@@ -106,7 +107,7 @@ export function Home() {
                   {regions.map((r) => <option key={r} value={r}>{r}</option>)}
                 </select>
                 <button className="btn quiet" onClick={clear} disabled={!active}>Clear filters</button>
-                <button className="btn" onClick={() => setShowFilters(false)}>Done</button>
+                <button className="btn on" onClick={() => setShowFilters(false)}>Show {rows.length}</button>
               </div>
               {filters.ticks.openNow && app.alertsAvailable === false && (
                 <p className="muted" style={{ marginTop: 8, fontSize: 14.5 }}>
@@ -204,6 +205,41 @@ function BackToTop() {
   );
 }
 
+/** "Basic hut", "Great Walk campsite": DOC's category plus the type, so the label tells you something. */
+function kindLabel(site: Site): string {
+  const type = site.kind === 'hut' ? 'hut' : 'campsite';
+  const cat = site.category?.replace(/\/Bivvy$/i, '').replace(/-Alpine$/i, ' alpine');
+  if (site.kind === 'hut' && /bivvy/i.test(site.category ?? '')) return 'Basic hut or bivvy';
+  return cat ? `${cat} ${type}` : type[0].toUpperCase() + type.slice(1);
+}
+
+/** One-tap choices under the search box: the common ones, so most people never need the full filter list. */
+function QuickChips() {
+  const { filters, setFilters, setShown } = useApp();
+  const t = filters.ticks;
+  const type = t.campsites && !t.huts ? 'campsites' : t.huts && !t.campsites ? 'huts' : 'all';
+  const setType = (v: 'all' | 'campsites' | 'huts') => {
+    setFilters({ ...filters, ticks: { ...t, campsites: v === 'campsites', huts: v === 'huts' } });
+    setShown(PAGE);
+  };
+  const toggle = (k: 'free' | 'driveIn' | 'dogs') => { setFilters({ ...filters, ticks: { ...t, [k]: !t[k] } }); setShown(PAGE); };
+  return (
+    <div className="chips" role="group" aria-label="Quick filters">
+      {(['all', 'campsites', 'huts'] as const).map((v) => (
+        <button key={v} className={'chip' + (type === v ? ' on' : '')} aria-pressed={type === v} onClick={() => setType(v)}>
+          {v === 'all' ? 'All' : v === 'campsites' ? 'Campsites' : 'Huts'}
+        </button>
+      ))}
+      <span className="chip-gap" aria-hidden="true" />
+      {([['free', 'Free'], ['driveIn', 'Drive in'], ['dogs', 'Dogs']] as const).map(([k, label]) => (
+        <button key={k} className={'chip' + (t[k] ? ' on' : '')} aria-pressed={!!t[k]} onClick={() => toggle(k)}>
+          {t[k] ? '✓ ' : ''}{label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 function factsFor(site: Site): string[] {
   const f = site.facilities;
   const facts: string[] = [];
@@ -230,7 +266,7 @@ function SiteSummary({ site, km, closed, alertCount }: RowProps) {
         {site.name}
       </span>
       <span className="item-meta">
-        <span className="kind">{site.kind === 'hut' ? 'Hut' : 'Campsite'}</span>
+        <span className="kind">{kindLabel(site)}</span>
         {[site.place ?? site.region, km != null ? formatDistance(km) : null].filter(Boolean).join(' · ')}
       </span>
       <span className="item-facts">

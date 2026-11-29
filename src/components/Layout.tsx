@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { Link } from 'wouter';
+import { Link, useLocation } from 'wouter';
 import { APP_NAME, LINKS } from '../config';
 import { useOnline, useTheme, type ThemeMode } from '../lib/store';
 import logo from '../assets/canvasland-logo.png';
@@ -22,12 +22,33 @@ function useInstall() {
 
 const NEXT: Record<ThemeMode, ThemeMode> = { auto: 'light', light: 'dark', dark: 'auto' };
 const THEME_LABEL: Record<ThemeMode, string> = { auto: 'Auto', light: 'Day', dark: 'Night' };
+function ThemeIcon({ mode }: { mode: ThemeMode }) {
+  return (
+    <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" style={{ verticalAlign: '-2px', marginRight: 4 }}>
+      {mode === 'light' && (
+        <g fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round">
+          <circle cx="8" cy="8" r="3" fill="currentColor" />
+          <path d="M8 1v2M8 13v2M1 8h2M13 8h2M3 3l1.4 1.4M11.6 11.6L13 13M3 13l1.4-1.4M11.6 4.4L13 3" />
+        </g>
+      )}
+      {mode === 'dark' && <path d="M11 13.5A6 6 0 0 1 6.5 2a6 6 0 1 0 7 8.2A6 6 0 0 1 11 13.5z" fill="currentColor" />}
+      {mode === 'auto' && (
+        <g>
+          <circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" strokeWidth="1.6" />
+          <path d="M8 2a6 6 0 0 1 0 12z" fill="currentColor" />
+        </g>
+      )}
+    </svg>
+  );
+}
 
 export function Layout({ children }: { children: ReactNode }) {
   const [mode, setMode] = useTheme();
   const online = useOnline();
   const inst = useInstall();
   const [iosHelp, setIosHelp] = useState(false);
+  const [loc] = useLocation();
+  const home = loc === '/';
 
   return (
     <>
@@ -39,7 +60,7 @@ export function Layout({ children }: { children: ReactNode }) {
               <button onClick={() => (inst.evt ? inst.evt.prompt() : setIosHelp((v) => !v))}>Install</button>
             )}
             <button onClick={() => setMode(NEXT[mode])} aria-label={`Theme: ${THEME_LABEL[mode]}. Switch to ${THEME_LABEL[NEXT[mode]]}`}>
-              {THEME_LABEL[mode]}
+              <ThemeIcon mode={mode} />{THEME_LABEL[mode]}
             </button>
           </span>
         </div>
@@ -48,7 +69,13 @@ export function Layout({ children }: { children: ReactNode }) {
             On iPhone or iPad: tap Share in Safari, then <b>Add to Home Screen</b>. It opens like an app and keeps the site list for offline use.
           </p>
         )}
-        <div className="titleblock">
+        {!home && (
+          <div className="slimbar">
+            <Link href="/" className="slim-title">{APP_NAME}</Link>
+            <span className="slim-sub">Camping map</span>
+          </div>
+        )}
+        {home && <div className="titleblock">
           <div className="tb-main">
             <span className="tb-kicker">Aotearoa New Zealand · Camping map</span>
             <Link href="/" className="tb-title">{APP_NAME}</Link>
@@ -58,7 +85,7 @@ export function Layout({ children }: { children: ReactNode }) {
             <NorthArrow />
             <ScaleBar />
           </div>
-        </div>
+        </div>}
         {!online && <div className="offline">Offline: showing saved data. Weather and alerts may be out of date.</div>}
       </header>
       <main>{children}</main>

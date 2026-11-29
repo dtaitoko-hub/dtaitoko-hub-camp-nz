@@ -407,3 +407,46 @@ a.item-main { color: inherit; text-decoration: none; display: block; }
 
 .legend.legend-access { top: auto; left: 15px; right: 15px; bottom: 40px; max-width: none; justify-content: flex-start; gap: 3px 10px; }
 .key-hint { flex-basis: 100%; font-family: var(--font-body); font-weight: 400; font-size: 14px; white-space: normal !important; }
+
+/* One-tap chips under the search box */
+.chips { display: flex; gap: 6px; overflow-x: auto; padding: 0 0 8px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.chips::-webkit-scrollbar { display: none; }
+.chip {
+  flex: none; min-height: 40px; padding: 6px 12px; cursor: pointer; white-space: nowrap;
+  background: var(--paper); color: var(--ink); border: 1.5px solid var(--ink); border-radius: 999px;
+  font-family: var(--font-map); font-weight: 600; font-size: 15px; letter-spacing: 0.03em;
+}
+.chip.on { background: var(--ink); color: var(--paper); }
+.chip-gap { flex: none; width: 1px; background: var(--rule); margin: 4px 2px; }
+
+/* Numbered groups of pins when zoomed out */
+.cluster { background: none; border: 0; }
+.cluster span {
+  display: flex; align-items: center; justify-content: center; border-radius: 50%;
+  background: var(--paper); color: var(--ink); border: 2.5px solid var(--ink); box-shadow: 0 0 0 2px #fffdf5;
+  font-family: var(--font-map); font-weight: 700; font-size: 14px;
+}
+.sym-sq { clip-path: polygon(0 100%, 0 42%, 50% 0, 100% 42%, 100% 100%); width: 11px !important; height: 11px !important; }
+.sym-hut { clip-path: polygon(0 100%, 0 42%, 50% 0, 100% 42%, 100% 100%); }
+
+/* ---- Review fixes ---- */
+/* Two typefaces only: Barlow Condensed for labels and headings, Newsreader for reading. */
+:root { --font-display: var(--font-map); --font-label: var(--font-map); }
+.alert-box h3 { font-weight: 700; font-size: 19px; letter-spacing: 0.01em; }
+.top .label, .label { font-size: 13px; }
+
+/* Day-mode brown and amber darkened to pass 4.5:1 on map paper */
+:root { --contour: #84541f; --caution: #8f5a0c; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) { --contour: #d7a868; --caution: #e9b25e; } }
+:root[data-theme='dark'] { --contour: #d7a868; --caution: #e9b25e; }
+
+/* Touch targets at least 44px */
+.top button, .linkish { min-height: 44px; padding: 0 6px; font-size: 14px; }
+.where { gap: 0 8px; }
+.footer nav a { min-height: 44px; }
+.footer p a, .brand a { display: inline-flex; align-items: center; min-height: 44px; }
+
+/* Slim header on site and info pages */
+.slimbar { display: flex; align-items: baseline; gap: 10px; border-top: 3px double var(--ink); border-bottom: 1px solid var(--ink); padding: 4px 0 5px; margin-top: 2px; }
+.slim-title { font-family: var(--font-map); font-weight: 700; font-size: 24px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink); text-decoration: none; min-height: 36px; display: inline-flex; align-items: center; }
+.slim-sub { font-family: var(--font-map); font-weight: 600; font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--contour); }

@@ -28,8 +28,15 @@ const ShapeMarker = L.CircleMarker.extend({
     const p = this._point;
     const s = this._radius;
     const ctx: CanvasRenderingContext2D = r._ctx;
+    // A little house: square body with a pitched roof, so huts read differently from campsites and peaks.
+    const w = s * 0.9;
     ctx.beginPath();
-    ctx.rect(p.x - s * 0.85, p.y - s * 0.85, s * 1.7, s * 1.7);
+    ctx.moveTo(p.x - w, p.y + w);
+    ctx.lineTo(p.x - w, p.y - w * 0.15);
+    ctx.lineTo(p.x, p.y - w * 1.15);
+    ctx.lineTo(p.x + w, p.y - w * 0.15);
+    ctx.lineTo(p.x + w, p.y + w);
+    ctx.closePath();
     r._fillStroke(ctx, this);
   },
 }) as unknown as new (latlng: L.LatLngExpression, options: ShapeOptions) => L.CircleMarker;
@@ -46,17 +53,25 @@ function cssVar(name: string): string {
   return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 }
 
+const PIN_R = 7;
+const PIN_R_SELECTED = 11;
+
 function pinStyle(selected: boolean, closed: boolean): L.CircleMarkerOptions {
   return {
-    radius: selected ? 9 : 5.5,
-    color: selected ? cssVar('--brand') : cssVar('--paper'),
-    weight: selected ? 3 : 1,
+    radius: selected ? PIN_R_SELECTED : PIN_R,
+    // a pale halo keeps pins readable on busy topo maps
+    color: selected ? cssVar('--brand') : '#fffdf5',
+    weight: selected ? 3.5 : 2,
     fillColor: closed ? cssVar('--closed') : cssVar('--ink'),
     fillOpacity: 1,
     interactive: true,
     bubblingMouseEvents: false,
   };
 }
+
+/** Below this zoom, nearby pins are grouped into numbered circles. */
+const CLUSTER_BELOW = 9;
+const CLUSTER_CELL = 64; // px
 
 /* ---------- base maps ---------- */
 function baseLayers(): Record<string, L.TileLayer> {
@@ -112,10 +127,12 @@ function accessStyle(f?: GeoJSON.Feature): L.PathOptions {
   if (layer === FC_RESTRICTED) return { color: c, weight: 3, opacity: 1, fillOpacity: 0, dashArray: '6 4' };
   if (layer === 1) return { color: c, weight: 4, opacity: 1, fillColor: c, fillOpacity: 0.45, dashArray: '8 5' };
   if (layer === 2) return { color: c, weight: 3.5, opacity: 1, fillColor: c, fillOpacity: 0.45 };
-  return { color: c, weight: 2.5, opacity: 1, fillColor: c, fillOpacity: 0.22 };
+  // Big areas: fill with a thin edge, so the lines between neighbouring parcels don't read as a grid.
+  return { color: c, weight: 1, opacity: 0.55, fillColor: c, fillOpacity: 0.26 };
 }
 
-/** A pale outline drawn under every boundary so edges read on any background. */
+/** A pale outline under the narrow features (strips, easements, paper roads, camping areas) so they read on any background. */
+const CASED = new Set<number>([1, 2, FC_PROHIBITED, FC_RESTRICTED]);
 function casingStyle(f?: GeoJSON.Feature): L.PathOptions {
   const layer = (f?.properties as { l?: number } | undefined)?.l;
   const w = layer === 1 ? 4 : layer === 2 || layer === FC_PROHIBITED || layer === FC_RESTRICTED ? 3.5 : 2.5;
@@ -145,6 +162,9 @@ export function MapView({ sites, closedIds, selectedId, focus, origin, onSelect,
   const map = useRef<L.Map | null>(null);
   const pins = useRef(new Map<string, L.CircleMarker>());
   const pinLayer = useRef<L.LayerGroup | null>(null);
+  const clusterLayer = useRef<L.LayerGroup | null>(null);
+  const pinMode = useRef<'pins' | 'clusters' | null>(null);
+  const renderPins = useRef<() => void>(() => {});
   const bases = useRef<Record<string, L.TileLayer>>({});
   const accessLayer = useRef<L.GeoJSON | null>(null);
   const casingLayer = useRef<L.GeoJSON | null>(null);
@@ -169,9 +189,14 @@ export function MapView({ sites, closedIds, selectedId, focus, origin, onSelect,
     m.attributionControl.setPrefix('');
     m.attributionControl.addAttribution('DOC, Herenga ā Nuku');
     bases.current = baseLayers();
-    pinLayer.current = L.layerGroup().addTo(m);
+    pinLayer.current = L.layerGroup();
+    clusterLayer.current = L.layerGroup().addTo(m);
+    m.on('zoomend moveend', () => renderPins.current());
     const accessRenderer = L.canvas({ padding: 0.3 });
-    casingLayer.current = L.geoJSON(undefined, { style: casingStyle, interactive: false, renderer: accessRenderer } as L.GeoJSONOptions);
+    casingLayer.current = L.geoJSON(undefined, {
+      style: casingStyle, interactive: false, renderer: accessRenderer,
+      filter: (f: GeoJSON.Feature) => CASED.has((f.properties as { l?: number } | null)?.l ?? 0),
+    } as L.GeoJSONOptions);
     accessLayer.current = L.geoJSON(undefined, { style: accessStyle, interactive: false, renderer: accessRenderer } as L.GeoJSONOptions);
     m.on('zoomend', () => setZoom(m.getZoom()));
     map.current = m;
@@ -193,7 +218,7 @@ export function MapView({ sites, closedIds, selectedId, focus, origin, onSelect,
     save('base', chosen);
   }, [base]);
 
-  // Pins.
+  // Pins: one canvas marker per site, kept in pinLayer.
   useEffect(() => {
     const layer = pinLayer.current;
     if (!layer) return;
@@ -202,20 +227,75 @@ export function MapView({ sites, closedIds, selectedId, focus, origin, onSelect,
     for (const s of sites) {
       const mk = new ShapeMarker([s.lat, s.lon], { ...pinStyle(false, closedIds.has(s.id)), shape: s.kind === 'hut' ? 'sq' : 'circle' });
       mk.on('click', () => { setNote(null); tapPin.current?.remove(); tapPin.current = null; onSelectRef.current(s.id); });
-      mk.bindTooltip(s.name, { direction: 'top', offset: [0, -6] });
-      mk.addTo(layer);
+      mk.bindTooltip(s.name, { direction: 'top', offset: [0, -8] });
+      layer.addLayer(mk);
       pins.current.set(s.id, mk);
     }
+    pinMode.current = null; // force a redraw
+    renderPins.current();
   }, [sites, closedIds]);
+
+  // Zoomed in: show every pin. Zoomed out: group pins that sit close together into numbered circles.
+  renderPins.current = () => {
+    const m = map.current;
+    const pinsLayer = pinLayer.current;
+    const clusters = clusterLayer.current;
+    if (!m || !pinsLayer || !clusters || !m.getSize().x) return;
+    const z = m.getZoom();
+    if (z >= CLUSTER_BELOW) {
+      if (pinMode.current !== 'pins') {
+        clusters.clearLayers();
+        pinsLayer.remove();
+        pinsLayer.addTo(m);
+        pinMode.current = 'pins';
+      }
+      return;
+    }
+    pinsLayer.remove();
+    clusters.clearLayers();
+    pinMode.current = 'clusters';
+    const bounds = m.getBounds().pad(0.2);
+    const cells = new Map<string, Site[]>();
+    for (const s of sites) {
+      if (!bounds.contains([s.lat, s.lon])) continue;
+      const pt = m.project([s.lat, s.lon], z);
+      const key = `${Math.floor(pt.x / CLUSTER_CELL)}:${Math.floor(pt.y / CLUSTER_CELL)}`;
+      const cell = cells.get(key);
+      if (cell) cell.push(s);
+      else cells.set(key, [s]);
+    }
+    for (const group of cells.values()) {
+      const single = group.length === 1 ? group[0] : null;
+      const selectedHere = group.find((x) => x.id === selectedId);
+      if (single || selectedHere) {
+        const mk = pins.current.get((single ?? selectedHere)!.id);
+        if (mk) clusters.addLayer(mk);
+        if (single) continue;
+      }
+      const lat = group.reduce((a, x) => a + x.lat, 0) / group.length;
+      const lon = group.reduce((a, x) => a + x.lon, 0) / group.length;
+      const size = Math.round(30 + Math.min(16, Math.log2(group.length) * 3));
+      const huts = group.filter((x) => x.kind === 'hut').length;
+      const icon = L.divIcon({
+        className: 'cluster',
+        html: `<span style="width:${size}px;height:${size}px">${group.length}</span>`,
+        iconSize: [size, size],
+      });
+      const c = L.marker([lat, lon], { icon, keyboard: false, title: `${group.length - huts} campsites, ${huts} huts. Tap to zoom in.` });
+      c.on('click', () => m.fitBounds(L.latLngBounds(group.map((x) => [x.lat, x.lon] as L.LatLngTuple)), { padding: [40, 40], maxZoom: CLUSTER_BELOW + 1 }));
+      clusters.addLayer(c);
+    }
+  };
 
   // Highlight the selected pin.
   useEffect(() => {
     for (const [id, mk] of pins.current) {
       const sel = id === selectedId;
       mk.setStyle(pinStyle(sel, closedIds.has(id)));
-      mk.setRadius(sel ? 9 : 5.5);
+      mk.setRadius(sel ? PIN_R_SELECTED : PIN_R);
       if (sel) mk.bringToFront();
     }
+    if (pinMode.current === 'clusters') renderPins.current();
   }, [selectedId, closedIds, sites]);
 
   // Shown again after the list: Leaflet needs to re-measure the map.
@@ -223,6 +303,7 @@ export function MapView({ sites, closedIds, selectedId, focus, origin, onSelect,
     const m = map.current;
     if (!m || !visible) return;
     m.invalidateSize();
+    renderPins.current();
     const s = focus && sites.find((x) => x.id === focus.id);
     if (s) m.setView([s.lat, s.lon], Math.max(m.getZoom(), 12), { animate: false });
     // eslint-disable-next-line react-hooks/exhaustive-deps
