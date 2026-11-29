@@ -70,7 +70,7 @@ export function CreditsPage() {
       </p>
 
       <h2>Freedom camping, hunting, tracks and fishing</h2>
-      <p>DOC Freedom Camping Sites, DOC Recreational Permit Hunting Areas, DOC Tracks, DOC Marine Reserves and the DOC Taupō Fishery area, Department of Conservation open data, Creative Commons Attribution 4.0. Track lines are approximate.</p>
+      <p>DOC Freedom Camping Sites, DOC Recreational Permit Hunting Areas, DOC Tracks, DOC Marine Protections (marine reserves and Hauraki Gulf high protection areas) and the DOC Taupō Fishery area, Department of Conservation open data, Creative Commons Attribution 4.0. Track lines are approximate.</p>
 
       <h2>Public access land</h2>
       <p>

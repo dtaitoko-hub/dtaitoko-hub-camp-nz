@@ -3,7 +3,12 @@
 
 import { DOC_SERVICES } from './camping.js';
 
-export const DOC_MARINE_RESERVES = `${DOC_SERVICES}/DOC_Marine_Reserves/FeatureServer/0`;
+/** DOC's marine protections layer: marine reserves (incl. the 2025 Hauraki Gulf extensions) and Hauraki Gulf high protection areas. */
+export const DOC_MARINE_PROTECTIONS = `${DOC_SERVICES}/DOC_Marine_Protections/FeatureServer/0`;
+export const MARINE_RESERVE_SECTIONS = ['S3_MARINE_RESERVE', 'S13_MARINE_RESERVES_DECLARED'];
+export const HIGH_PROTECTION_SECTION = 'S20_HIGH_PROTECTION_AREAS_DECLARED';
+export const MARINE_WHERE = `Section IN ('${[...MARINE_RESERVE_SECTIONS, HIGH_PROTECTION_SECTION].join("','")}')`;
+export const isHighProtection = (section: unknown) => section === HIGH_PROTECTION_SECTION;
 export const DOC_TAUPO_FISHERY = `${DOC_SERVICES}/ADMIN_TONGATAUPO_FisheryArea_HFLr/FeatureServer/0`;
 
 export const LINKS = {
@@ -15,13 +20,21 @@ export const LINKS = {
 } as const;
 
 export interface FishingAnswer {
-  status: 'no-fishing' | 'taupo' | 'rules';
+  status: 'no-fishing' | 'high-protection' | 'taupo' | 'rules';
   title: string;
   detail: string;
   links: { label: string; url: string }[];
 }
 
-export function fishingAnswer(marineReserve: string | null, inTaupoFishery: boolean): FishingAnswer {
+export function fishingAnswer(marineReserve: string | null, inTaupoFishery: boolean, highProtectionArea: string | null = null): FishingAnswer {
+  if (highProtectionArea && !marineReserve) {
+    return {
+      status: 'high-protection',
+      title: 'Mostly not allowed (high protection area)',
+      detail: `${highProtectionArea}. Under the Hauraki Gulf / Tīkapa Moana Marine Protection Act 2025, most fishing and taking of marine life isn’t allowed here. Check DOC for what is.`,
+      links: [{ label: 'DOC marine protection', url: LINKS.docMarineReserves }],
+    };
+  }
   if (marineReserve) {
     return {
       status: 'no-fishing',

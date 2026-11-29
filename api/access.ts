@@ -9,7 +9,7 @@ import type { AccessAnswer } from '../shared/types.js';
 import {
   campingAnswer, DOC_FREEDOM_CAMPING, DOC_HUNTING, huntingAnswer, type FreedomCampingRecord, type HuntingRecord,
 } from '../shared/camping.js';
-import { DOC_MARINE_RESERVES, DOC_TAUPO_FISHERY, fishingAnswer } from '../shared/fishing.js';
+import { DOC_MARINE_PROTECTIONS, DOC_TAUPO_FISHERY, fishingAnswer, isHighProtection, MARINE_WHERE } from '../shared/fishing.js';
 
 async function firstAt<T>(layerUrl: string, lat: number, lon: number, outFields: string): Promise<T | null> {
   const fs = await arcQueryAll<{ attributes: T }>(layerUrl, {
@@ -64,7 +64,10 @@ export async function GET(request: Request): Promise<Response> {
       lookup(la, lo, ACCESS_LAYERS.filter((l) => l.tier === 'area').map((l) => l.id), 0),
       firstAt<FreedomCampingRecord>(DOC_FREEDOM_CAMPING, la, lo, 'Name,Site_Category_Type,Condition_1,Condition_2,Condition_3,Condition_4').catch(() => null),
       firstAt<HuntingRecord>(DOC_HUNTING, la, lo, 'HuntBlockName,HuntStatus,BlockType,HuntingWebPage').catch(() => null),
-      firstAt<{ Name: string }>(DOC_MARINE_RESERVES, la, lo, 'Name').catch(() => null),
+      arcQueryAll<{ attributes: { Name: string; Section: string } }>(DOC_MARINE_PROTECTIONS, {
+        where: MARINE_WHERE, geometry: `${lo},${la}`, geometryType: 'esriGeometryPoint', inSR: 4326,
+        spatialRel: 'esriSpatialRelIntersects', outFields: 'Name,Section', returnGeometry: 'false', f: 'json',
+      }, 1).then((fs) => fs.map((f) => f.attributes)).catch(() => []),
       firstAt<{ NAME: string }>(DOC_TAUPO_FISHERY, la, lo, 'NAME').catch(() => null),
     ]);
     let found = areaHit;
@@ -77,7 +80,11 @@ export async function GET(request: Request): Promise<Response> {
     const land = found
       ? { public: true, group: found.layer.group, managedBy: tidy(found.attrs.managed_by) }
       : { public: false };
-    const extra = { camping: campingAnswer(fc, land), hunting: huntingAnswer(hunt, land), fishing: fishingAnswer(marine?.Name ?? null, !!taupo) };
+    const extra = { camping: campingAnswer(fc, land), hunting: huntingAnswer(hunt, land), fishing: fishingAnswer(
+      marine.find((x) => !isHighProtection(x.Section))?.Name ?? null,
+      !!taupo,
+      marine.find((x) => isHighProtection(x.Section))?.Name ?? null,
+    ) };
     const answer: AccessAnswer = found
       ? {
           public: true,

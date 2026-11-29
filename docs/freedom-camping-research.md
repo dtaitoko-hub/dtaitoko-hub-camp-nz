@@ -67,3 +67,9 @@ About 20 of New Zealand's 67 councils publish freedom camping areas as open ArcG
 - Freedom Camping Act 2011, https://www.legislation.govt.nz/act/public/2011/61/en/latest/
 - Fire and Emergency NZ: fire seasons, https://www.fireandemergency.nz/outdoor-and-rural-fire-safety/what-are-the-fire-seasons/
 - ArcGIS Online search of public New Zealand feature services, and each layer's own service and item metadata (checked 29 November 2026).
+
+## Fishing (checked 29 November 2026)
+
+- **In the app:** DOC Marine Protections (51 marine reserves incl. the 2025 Hauraki Gulf extensions, and 12 Hauraki Gulf high protection areas) and the DOC Taupō Fishery boundary. DOC open data, CC BY 4.0.
+- **Not used:** MPI's customary fishing areas (mātaitai, taiāpure, rāhui, rohe moana) are "Crown Copyright Reserved" on MPI's portal. DOC hosts copies of the mātaitai and taiāpure maps, but they're MPI's data as at December 2021, "reference only", and out of date (51 mātaitai versus 70 in MPI's current data). The app links to MPI's rules instead.
+- **Not found:** no national open data for Fish & Game angler access points. Canterbury (ECan) and Hawke's Bay councils publish river and lake access sites for their regions.

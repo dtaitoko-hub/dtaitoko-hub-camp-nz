@@ -12,10 +12,11 @@ import { load, save } from '../lib/store';
 /* ---------- DOC overlays: hunting areas and tracks ---------- */
 export const HUNT_COLOURS = { permitted: '#e8590c', restricted: '#a86a00', prohibited: '#4a4a4a' } as const;
 export const TRACK_COLOUR = '#ffd43b';
-export const FISH_COLOURS = { reserve: '#c0262d', taupo: '#1f5fa8' } as const;
+export const FISH_COLOURS = { reserve: '#c0262d', highProtection: '#d9480f', taupo: '#1f5fa8' } as const;
 
 function fishStyle(f?: GeoJSON.Feature): L.PathOptions {
   const k = (f?.properties as { k?: string } | undefined)?.k;
+  if (k === 'hpa') return { color: FISH_COLOURS.highProtection, weight: 2.5, opacity: 1, dashArray: '6 4', fillColor: FISH_COLOURS.highProtection, fillOpacity: 0.16 };
   return k === 'tf'
     ? { color: FISH_COLOURS.taupo, weight: 3, opacity: 0.9, dashArray: '10 6', fill: false }
     : { color: FISH_COLOURS.reserve, weight: 2.5, opacity: 1, fillColor: FISH_COLOURS.reserve, fillOpacity: 0.22 };
@@ -556,11 +557,11 @@ export function MapView({ sites, closedIds, selectedId, focus, origin, onSelect,
           }
           if (a.fishing && onOff.current.fishing) {
             const f = a.fishing;
-            parts.push({ label: 'Fishing', title: f.title, text: f.detail, links: f.links, tone: f.status === 'no-fishing' ? 'bad' : f.status === 'taupo' ? 'warn' : undefined });
+            parts.push({ label: 'Fishing', title: f.title, text: f.detail, links: f.links, tone: f.status === 'no-fishing' || f.status === 'high-protection' ? 'bad' : f.status === 'taupo' ? 'warn' : undefined });
           }
           if (!a.public) {
             // A marine reserve or the Taupō Fishery means we're probably on water; otherwise don't rule water out.
-            const water = a.fishing?.status === 'no-fishing' || a.fishing?.status === 'taupo';
+            const water = a.fishing?.status === 'no-fishing' || a.fishing?.status === 'high-protection' || a.fishing?.status === 'taupo';
             setNote({
               title: water ? 'Open water' : onOff.current.fishing ? 'Private land or open water' : 'Private land: ask first',
               body: water ? '' : onOff.current.fishing ? NOT_PUBLIC_OR_WATER_MESSAGE : NOT_PUBLIC_MESSAGE,
@@ -697,6 +698,7 @@ export function MapView({ sites, closedIds, selectedId, focus, origin, onSelect,
           {fishing && (
             <>
               <span><i className="sym-fill" style={{ ['--c' as string]: FISH_COLOURS.reserve }} />Marine reserve: no fishing</span>
+              <span><i className="sym-fill dashed" style={{ ['--c' as string]: FISH_COLOURS.highProtection }} />High protection: mostly no fishing</span>
               <span><i className="sym-line dashed" style={{ ['--c' as string]: FISH_COLOURS.taupo }} />Taupō Fishery</span>
             </>
           )}
