@@ -26,6 +26,14 @@ const ShapeMarker = L.CircleMarker.extend({
   },
 }) as unknown as new (latlng: L.LatLngExpression, options: ShapeOptions) => L.CircleMarker;
 
+/** Pin for the spot you tapped: a teardrop, so it can't be mistaken for a campsite circle or hut square. */
+const TAP_PIN = L.divIcon({
+  className: 'tap-pin',
+  html: '<svg viewBox="0 0 28 40" width="28" height="40" aria-hidden="true"><path d="M14 1C7 1 1.5 6.4 1.5 13.3 1.5 22.8 14 39 14 39s12.5-16.2 12.5-25.7C26.5 6.4 21 1 14 1z" fill="currentColor" stroke="var(--paper)" stroke-width="2"/><circle cx="14" cy="13.5" r="4.8" fill="var(--paper)"/></svg>',
+  iconSize: [28, 40],
+  iconAnchor: [14, 39],
+});
+
 function cssVar(name: string): string {
   return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 }
@@ -95,6 +103,7 @@ export function MapView({ sites, closedIds, selectedId, focus, origin, onSelect 
   const loadedTiles = useRef(new Set<string>());
   const drawnFeatures = useRef(new Set<string>());
   const youMarker = useRef<L.CircleMarker | null>(null);
+  const tapPin = useRef<L.Marker | null>(null);
   const [base, setBase] = useState<string>(() => load('base', 'Topo'));
   const [access, setAccess] = useState<boolean>(() => load('accessOn', false));
   const [zoom, setZoom] = useState(5);
@@ -193,6 +202,8 @@ export function MapView({ sites, closedIds, selectedId, focus, origin, onSelect 
     if (!access) {
       layer.remove();
       setNote(null);
+      tapPin.current?.remove();
+      tapPin.current = null;
       return;
     }
     layer.addTo(m);
@@ -233,6 +244,13 @@ export function MapView({ sites, closedIds, selectedId, focus, origin, onSelect 
 
     const onTap = (e: L.LeafletMouseEvent) => {
       const { lat, lng } = e.latlng;
+      // Drop a pin so you can see exactly which spot the answer is about.
+      if (tapPin.current) tapPin.current.setLatLng(e.latlng);
+      else tapPin.current = L.marker(e.latlng, { icon: TAP_PIN, interactive: false, keyboard: false, zIndexOffset: 1000 }).addTo(m);
+      // The answer panel covers the lower part of the map: slide the map so the pin sits near the top.
+      const h = m.getSize().y;
+      const y = m.latLngToContainerPoint(e.latlng).y;
+      if (y > h * 0.36 || y < h * 0.22) m.panBy([0, y - h * 0.3], { animate: true });
       setNote({ title: 'Checking this spot…', body: '' });
       fetch(`/api/access?lat=${lat.toFixed(5)}&lon=${lng.toFixed(5)}`)
         .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
@@ -298,7 +316,7 @@ export function MapView({ sites, closedIds, selectedId, focus, origin, onSelect 
         <div className="map-note" role="status" aria-live="polite">
           {note ? (
             <>
-              <button className="close" aria-label="Close" onClick={() => setNote(null)}>×</button>
+              <button className="close" aria-label="Close" onClick={() => { setNote(null); tapPin.current?.remove(); tapPin.current = null; }}>×</button>
               <span className="label">{note.title}</span>
               {note.body && <span>{note.body.replace(/\.?$/, '.')} </span>}
               {note.parts?.map((p) => (
