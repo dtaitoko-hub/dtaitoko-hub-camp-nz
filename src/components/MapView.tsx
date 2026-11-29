@@ -80,13 +80,46 @@ function baseLayers(): Record<string, L.TileLayer> {
 }
 
 /* ---------- public access shading, fetched tile by tile from our server ---------- */
+/** Colours for each kind of land, chosen to stand out on a (faded) topo map in day or night mode. */
+export const ACCESS_COLOURS = {
+  conservation: '#1f7a3a',
+  reserve: '#1f5fa8',
+  council: '#7a3fa0',
+  other: '#1f5fa8',
+  easement: '#e06a00',
+  paperRoad: '#c2410c',
+  noCamping: '#c0262d',
+  campingRules: '#b7791f',
+} as const;
+
+function accessColour(layer?: number): string {
+  switch (layer) {
+    case 4: return ACCESS_COLOURS.conservation;
+    case 3: return ACCESS_COLOURS.reserve;
+    case 5: return ACCESS_COLOURS.council;
+    case 2: return ACCESS_COLOURS.easement;
+    case 1: return ACCESS_COLOURS.paperRoad;
+    case FC_PROHIBITED: return ACCESS_COLOURS.noCamping;
+    case FC_RESTRICTED: return ACCESS_COLOURS.campingRules;
+    default: return ACCESS_COLOURS.other;
+  }
+}
+
 function accessStyle(f?: GeoJSON.Feature): L.PathOptions {
   const layer = (f?.properties as { l?: number } | undefined)?.l;
-  const area = `rgb(${cssVar('--access-area')})`;
-  if (layer === FC_PROHIBITED) return { color: cssVar('--closed'), weight: 2, opacity: 0.95, fillColor: cssVar('--closed'), fillOpacity: 0.25 };
-  if (layer === FC_RESTRICTED) return { color: cssVar('--caution'), weight: 2, opacity: 0.95, fillOpacity: 0, dashArray: '4 3' };
-  if (layer === 1 || layer === 2) return { color: cssVar('--access-line'), weight: 2.5, opacity: 0.9, fillColor: cssVar('--access-line'), fillOpacity: 0.35, dashArray: layer === 1 ? '6 4' : undefined };
-  return { color: area, weight: 1, opacity: 0.8, fillColor: area, fillOpacity: 0.28 };
+  const c = accessColour(layer);
+  if (layer === FC_PROHIBITED) return { color: c, weight: 3, opacity: 1, fillColor: c, fillOpacity: 0.3 };
+  if (layer === FC_RESTRICTED) return { color: c, weight: 3, opacity: 1, fillOpacity: 0, dashArray: '6 4' };
+  if (layer === 1) return { color: c, weight: 4, opacity: 1, fillColor: c, fillOpacity: 0.45, dashArray: '8 5' };
+  if (layer === 2) return { color: c, weight: 3.5, opacity: 1, fillColor: c, fillOpacity: 0.45 };
+  return { color: c, weight: 2.5, opacity: 1, fillColor: c, fillOpacity: 0.22 };
+}
+
+/** A pale outline drawn under every boundary so edges read on any background. */
+function casingStyle(f?: GeoJSON.Feature): L.PathOptions {
+  const layer = (f?.properties as { l?: number } | undefined)?.l;
+  const w = layer === 1 ? 4 : layer === 2 || layer === FC_PROHIBITED || layer === FC_RESTRICTED ? 3.5 : 2.5;
+  return { color: '#fffdf5', weight: w + 3, opacity: 0.85, fill: false };
 }
 
 interface NotePart { label: string; title: string; text: string; list?: string[]; link?: string | null; tone?: 'warn' | 'bad' }
@@ -114,6 +147,7 @@ export function MapView({ sites, closedIds, selectedId, focus, origin, onSelect,
   const pinLayer = useRef<L.LayerGroup | null>(null);
   const bases = useRef<Record<string, L.TileLayer>>({});
   const accessLayer = useRef<L.GeoJSON | null>(null);
+  const casingLayer = useRef<L.GeoJSON | null>(null);
   const loadedTiles = useRef(new Set<string>());
   const drawnFeatures = useRef(new Set<string>());
   const youMarker = useRef<L.CircleMarker | null>(null);
@@ -136,7 +170,9 @@ export function MapView({ sites, closedIds, selectedId, focus, origin, onSelect,
     m.attributionControl.addAttribution('DOC, Herenga ā Nuku');
     bases.current = baseLayers();
     pinLayer.current = L.layerGroup().addTo(m);
-    accessLayer.current = L.geoJSON(undefined, { style: accessStyle, interactive: false, renderer: L.canvas({ padding: 0.3 }) } as L.GeoJSONOptions);
+    const accessRenderer = L.canvas({ padding: 0.3 });
+    casingLayer.current = L.geoJSON(undefined, { style: casingStyle, interactive: false, renderer: accessRenderer } as L.GeoJSONOptions);
+    accessLayer.current = L.geoJSON(undefined, { style: accessStyle, interactive: false, renderer: accessRenderer } as L.GeoJSONOptions);
     m.on('zoomend', () => setZoom(m.getZoom()));
     map.current = m;
     if (import.meta.env.DEV) (window as unknown as { __map: L.Map }).__map = m; // lets screenshot scripts move the map
@@ -225,17 +261,19 @@ export function MapView({ sites, closedIds, selectedId, focus, origin, onSelect,
   useEffect(() => {
     const m = map.current;
     const layer = accessLayer.current;
-    if (!m || !layer) return;
+    const casing = casingLayer.current;
+    if (!m || !layer || !casing) return;
     save('accessOn', access);
     if (!access) {
       layer.remove();
+      casing.remove();
       setNote(null);
       tapPin.current?.remove();
       tapPin.current = null;
       return;
     }
+    casing.addTo(m);
     layer.addTo(m);
-    layer.bringToBack();
 
     const fetchVisible = () => {
       const z = m.getZoom();
@@ -262,7 +300,11 @@ export function MapView({ sites, closedIds, selectedId, focus, origin, onSelect,
                   drawnFeatures.current.add(k);
                   return true;
                 });
-                if (fresh.length) layer.addData({ type: 'FeatureCollection', features: fresh } as GeoJSON.FeatureCollection);
+                if (fresh.length) {
+                  const fcol = { type: 'FeatureCollection', features: fresh } as GeoJSON.FeatureCollection;
+                  casing.addData(fcol);
+                  layer.addData(fcol);
+                }
               })
               .catch(() => loadedTiles.current.delete(key));
           }
@@ -322,15 +364,24 @@ export function MapView({ sites, closedIds, selectedId, focus, origin, onSelect,
     access && zoom < TIER_ZOOM.area ? 'Zoom in to see public access land.' : access && zoom < TIER_ZOOM.fine ? 'Zoom in further for roads, strips and easements.' : null;
 
   return (
-    <div className="map-shell" hidden={!visible}>
+    <div className={'map-shell' + (access ? ' access-on' : '')} hidden={!visible}>
       <div ref={el} className="map" role="application" aria-label="Map of campsites and huts" />
       <div className="legend" aria-hidden="true">
         <span><i className="sym-circle" />Campsite</span>
         <span><i className="sym-sq" />Hut</span>
         <span><i className="sym-closed" />Closed</span>
-        {access && <span><i className="sym-access" />Public access</span>}
-        {access && <span><i className="sym-nocamp" />No camping</span>}
       </div>
+      {access && !note && !card && (
+        <div className="legend legend-access">
+            <span><i className="sym-fill" style={{ ['--c' as string]: ACCESS_COLOURS.conservation }} />Conservation</span>
+            <span><i className="sym-fill" style={{ ['--c' as string]: ACCESS_COLOURS.reserve }} />Reserve</span>
+            <span><i className="sym-fill" style={{ ['--c' as string]: ACCESS_COLOURS.council }} />Council park</span>
+            <span><i className="sym-line" style={{ ['--c' as string]: ACCESS_COLOURS.easement }} />Strip/easement</span>
+            <span><i className="sym-line dashed" style={{ ['--c' as string]: ACCESS_COLOURS.paperRoad }} />Paper road</span>
+            <span><i className="sym-fill" style={{ ['--c' as string]: ACCESS_COLOURS.noCamping }} />No camping</span>
+          {accessHint && <span className="key-hint">{accessHint} Tap the map to check a spot.</span>}
+        </div>
+      )}
       <div className="map-tools">
         <button className="map-btn" aria-pressed={access} onClick={() => setAccess((v) => !v)}>
           {access ? 'Access on' : 'Can I go here?'}
@@ -342,7 +393,7 @@ export function MapView({ sites, closedIds, selectedId, focus, origin, onSelect,
         )}
       </div>
       {!note && card}
-      {(note || (!card && accessHint)) && (
+      {note && (
         <div className="map-note" role="status" aria-live="polite">
           {note ? (
             <>

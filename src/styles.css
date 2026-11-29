@@ -394,3 +394,16 @@ a.item-main { color: inherit; text-decoration: none; display: block; }
 .site-card .item-name { font-size: 21px; }
 .site-card .close { position: absolute; right: 4px; top: 2px; background: none; border: 0; font-size: 22px; min-width: 40px; min-height: 40px; cursor: pointer; color: var(--ink); }
 .site-card .btn { margin-top: 8px; width: 100%; }
+
+/* "Can I go here?" on: fade the base map so land boundaries stand out */
+.map-shell.access-on .leaflet-tile-pane { filter: grayscale(0.85) contrast(0.85) brightness(1.08); }
+:root[data-theme='dark'] .map-shell.access-on .leaflet-tile-pane { filter: grayscale(0.85) contrast(0.85) brightness(0.75); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .map-shell.access-on .leaflet-tile-pane { filter: grayscale(0.85) contrast(0.85) brightness(0.75); }
+}
+.sym-fill { width: 12px; height: 10px; background: color-mix(in srgb, var(--c) 30%, transparent); border: 2px solid var(--c); }
+.sym-line { width: 14px; height: 0; border-top: 3px solid var(--c); vertical-align: 3px !important; }
+.sym-line.dashed { border-top-style: dashed; }
+
+.legend.legend-access { top: auto; left: 15px; right: 15px; bottom: 40px; max-width: none; justify-content: flex-start; gap: 3px 10px; }
+.key-hint { flex-basis: 100%; font-family: var(--font-body); font-weight: 400; font-size: 14px; white-space: normal !important; }
