@@ -64,10 +64,14 @@ function pinStyle(selected: boolean, closed: boolean): L.CircleMarkerOptions {
     weight: selected ? 3.5 : 2,
     fillColor: closed ? cssVar('--closed') : cssVar('--ink'),
     fillOpacity: 1,
-    interactive: true,
-    bubblingMouseEvents: false,
+    interactive: false, // taps are matched to the nearest pin in one map-wide handler (see onMapTap)
   };
 }
+
+/** Which site each pin belongs to. */
+const pinSite = new WeakMap<L.CircleMarker, string>();
+/** A finger tap within this many pixels of a pin picks that pin. */
+const TAP_RADIUS = 28;
 
 /** Below this zoom, nearby pins are grouped into numbered circles. */
 const CLUSTER_BELOW = 9;
@@ -165,6 +169,7 @@ export function MapView({ sites, closedIds, selectedId, focus, origin, onSelect,
   const clusterLayer = useRef<L.LayerGroup | null>(null);
   const pinMode = useRef<'pins' | 'clusters' | null>(null);
   const renderPins = useRef<() => void>(() => {});
+  const accessTap = useRef<((e: L.LeafletMouseEvent) => void) | null>(null);
   // Pins are drawn small but tappable from about 50px across: canvas hit-testing with a generous tolerance.
   const pinRenderer = useRef<L.Canvas>(L.canvas({ tolerance: 18, padding: 0.5 }));
   const bases = useRef<Record<string, L.TileLayer>>({});
@@ -206,6 +211,25 @@ export function MapView({ sites, closedIds, selectedId, focus, origin, onSelect,
     } as L.GeoJSONOptions);
     accessLayer.current = L.geoJSON(undefined, { style: accessStyle, interactive: false, renderer: accessRenderer, pane: 'access' } as L.GeoJSONOptions);
     m.on('zoomend', () => setZoom(m.getZoom()));
+    // Every tap on the map comes here: the nearest pin within TAP_RADIUS wins; otherwise, with
+    // "Can I go here?" on, answer for that spot; otherwise close any open card.
+    m.on('click', (e: L.LeafletMouseEvent) => {
+      let best: { id: string; d: number } | null = null;
+      for (const mk of pins.current.values()) {
+        if (!m.hasLayer(mk)) continue;
+        const d = m.latLngToContainerPoint(mk.getLatLng()).distanceTo(e.containerPoint);
+        if (d <= TAP_RADIUS && (!best || d < best.d)) best = { id: pinSite.get(mk)!, d };
+      }
+      if (best) {
+        setNote(null);
+        tapPin.current?.remove();
+        tapPin.current = null;
+        onSelectRef.current(best.id);
+        return;
+      }
+      if (accessTap.current) accessTap.current(e);
+      else onSelectRef.current(null);
+    });
     const ro = new ResizeObserver(() => { m.invalidateSize(); renderPins.current(); });
     ro.observe(el.current);
     map.current = m;
@@ -235,8 +259,7 @@ export function MapView({ sites, closedIds, selectedId, focus, origin, onSelect,
     pins.current.clear();
     for (const s of sites) {
       const mk = new ShapeMarker([s.lat, s.lon], { ...pinStyle(false, closedIds.has(s.id)), shape: s.kind === 'hut' ? 'sq' : 'circle', renderer: pinRenderer.current });
-      mk.on('click', () => { setNote(null); tapPin.current?.remove(); tapPin.current = null; onSelectRef.current(s.id); });
-      mk.bindTooltip(s.name, { direction: 'top', offset: [0, -8] });
+      pinSite.set(mk, s.id);
       layer.addLayer(mk);
       pins.current.set(s.id, mk);
     }
@@ -442,10 +465,10 @@ export function MapView({ sites, closedIds, selectedId, focus, origin, onSelect,
 
     fetchVisible();
     m.on('moveend', fetchVisible);
-    m.on('click', onTap);
+    accessTap.current = onTap;
     return () => {
       m.off('moveend', fetchVisible);
-      m.off('click', onTap);
+      accessTap.current = null;
     };
   }, [access]);
 
