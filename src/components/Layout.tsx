@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useLocation } from 'wouter';
 import { APP_NAME, LINKS } from '../config';
-import { useOnline, useTheme, type ThemeMode } from '../lib/store';
+import { useApp, useOnline, useTheme, type ThemeMode } from '../lib/store';
 import logo from '../assets/canvasland-logo.png';
 
 interface InstallEvent extends Event { prompt: () => Promise<void> }
@@ -48,7 +48,9 @@ export function Layout({ children }: { children: ReactNode }) {
   const inst = useInstall();
   const [iosHelp, setIosHelp] = useState(false);
   const [loc] = useLocation();
-  const home = loc === '/';
+  const { view } = useApp();
+  // Full title block on the list only; a slim bar on the map and inner pages leaves room for content.
+  const home = loc === '/' && view === 'list';
 
   return (
     <>

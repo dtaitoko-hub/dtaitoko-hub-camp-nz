@@ -24,6 +24,22 @@ export function Home() {
   const tickCount = FILTER_KEYS.filter((k) => filters.ticks[k]).length + (filters.region ? 1 : 0);
   const active = hasActiveFilters(filters);
 
+  // In map view the map fills whatever is left of the screen below the header and controls.
+  useEffect(() => {
+    if (view !== 'map') return;
+    const set = () => {
+      const shell = document.querySelector<HTMLElement>('.map-shell');
+      if (!shell) return;
+      const top = shell.getBoundingClientRect().top + window.scrollY;
+      document.documentElement.style.setProperty('--map-top', `${Math.round(top)}px`);
+    };
+    set();
+    const ro = new ResizeObserver(set);
+    if (controls.current) ro.observe(controls.current);
+    window.addEventListener('resize', set);
+    return () => { ro.disconnect(); window.removeEventListener('resize', set); };
+  }, [view]);
+
   // The map fills the screen below the controls: keep their height in a CSS variable.
   useEffect(() => {
     const el = controls.current;
@@ -40,7 +56,7 @@ export function Home() {
     setView(v);
     setShowFilters(false);
     requestAnimationFrame(() => {
-      if (v === 'map') controls.current?.scrollIntoView({ block: 'start' });
+      if (v === 'map') window.scrollTo(0, 0);
       else if (selectedId) document.getElementById(`site-${selectedId}`)?.scrollIntoView({ block: 'center' });
     });
   };
@@ -54,7 +70,7 @@ export function Home() {
   // Coming back from a site page: put that row back in view.
   useEffect(() => {
     if (view === 'list' && selectedId) document.getElementById(`site-${selectedId}`)?.scrollIntoView({ block: 'center' });
-    if (view === 'map') controls.current?.scrollIntoView({ block: 'start' });
+    if (view === 'map') window.scrollTo(0, 0);
     // only on first render of the page
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

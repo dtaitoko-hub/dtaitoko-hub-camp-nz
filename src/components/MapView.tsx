@@ -75,16 +75,8 @@ const CLUSTER_CELL = 64; // px
 
 /* ---------- base maps ---------- */
 function baseLayers(): Record<string, L.TileLayer> {
-  if (LINZ_API_KEY) {
-    const linz = (set: string, ext: string) =>
-      L.tileLayer(`https://basemaps.linz.govt.nz/v1/tiles/${set}/WebMercatorQuad/{z}/{x}/{y}.${ext}?api=${LINZ_API_KEY}`, {
-        maxZoom: 18,
-        attribution: '<a href="https://www.linz.govt.nz/" target="_blank" rel="noreferrer">Toitū Te Whenua LINZ</a> CC BY 4.0',
-      });
-    return { Topo: linz('topo-raster', 'webp'), Aerial: linz('aerial', 'webp') };
-  }
-  // Until the LINZ key is set: OpenTopoMap, a free topographic map (CC BY-SA) built from OpenStreetMap and SRTM heights.
-  return {
+  // Topo: OpenTopoMap, a free topographic map (CC BY-SA) built from OpenStreetMap and SRTM heights.
+  const layers: Record<string, L.TileLayer> = {
     Topo: L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', {
       subdomains: 'abc',
       maxZoom: 17,
@@ -92,6 +84,14 @@ function baseLayers(): Record<string, L.TileLayer> {
         'Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> contributors, SRTM | Map style © <a href="https://opentopomap.org" target="_blank" rel="noreferrer">OpenTopoMap</a> (CC BY-SA)',
     }),
   };
+  // Aerial: LINZ's aerial photos of all of New Zealand (CC BY 4.0). Appears once a LINZ Basemaps key is set.
+  if (LINZ_API_KEY) {
+    layers.Aerial = L.tileLayer(`https://basemaps.linz.govt.nz/v1/tiles/aerial/WebMercatorQuad/{z}/{x}/{y}.webp?api=${LINZ_API_KEY}`, {
+      maxZoom: 19,
+      attribution: 'Aerial imagery © <a href="https://www.linz.govt.nz/" target="_blank" rel="noreferrer">Toitū Te Whenua LINZ</a> CC BY 4.0',
+    });
+  }
+  return layers;
 }
 
 /* ---------- public access shading, fetched tile by tile from our server ---------- */
@@ -165,6 +165,8 @@ export function MapView({ sites, closedIds, selectedId, focus, origin, onSelect,
   const clusterLayer = useRef<L.LayerGroup | null>(null);
   const pinMode = useRef<'pins' | 'clusters' | null>(null);
   const renderPins = useRef<() => void>(() => {});
+  // Pins are drawn small but tappable from about 50px across: canvas hit-testing with a generous tolerance.
+  const pinRenderer = useRef<L.Canvas>(L.canvas({ tolerance: 18, padding: 0.5 }));
   const bases = useRef<Record<string, L.TileLayer>>({});
   const accessLayer = useRef<L.GeoJSON | null>(null);
   const casingLayer = useRef<L.GeoJSON | null>(null);
@@ -183,7 +185,8 @@ export function MapView({ sites, closedIds, selectedId, focus, origin, onSelect,
   useEffect(() => {
     if (!el.current || map.current) return;
     const m = L.map(el.current, {
-      preferCanvas: true, zoomControl: true, attributionControl: true, minZoom: 4, maxZoom: 17,
+      // Pins and the "you are here" dot share one canvas, so nothing sits on top of the pins catching taps.
+      preferCanvas: true, renderer: pinRenderer.current, zoomControl: true, attributionControl: true, minZoom: 4, maxZoom: 19,
     } as L.MapOptions);
     m.setView(NZ_CENTRE, 5);
     m.attributionControl.setPrefix('');
@@ -192,17 +195,23 @@ export function MapView({ sites, closedIds, selectedId, focus, origin, onSelect,
     pinLayer.current = L.layerGroup();
     clusterLayer.current = L.layerGroup().addTo(m);
     m.on('zoomend moveend', () => renderPins.current());
-    const accessRenderer = L.canvas({ padding: 0.3 });
+    // Access shading lives in its own pane under the pins and ignores taps (the map handles them).
+    const accessPane = m.createPane('access');
+    accessPane.style.zIndex = '350';
+    accessPane.style.pointerEvents = 'none';
+    const accessRenderer = L.canvas({ padding: 0.3, pane: 'access' });
     casingLayer.current = L.geoJSON(undefined, {
-      style: casingStyle, interactive: false, renderer: accessRenderer,
+      style: casingStyle, interactive: false, renderer: accessRenderer, pane: 'access',
       filter: (f: GeoJSON.Feature) => CASED.has((f.properties as { l?: number } | null)?.l ?? 0),
     } as L.GeoJSONOptions);
-    accessLayer.current = L.geoJSON(undefined, { style: accessStyle, interactive: false, renderer: accessRenderer } as L.GeoJSONOptions);
+    accessLayer.current = L.geoJSON(undefined, { style: accessStyle, interactive: false, renderer: accessRenderer, pane: 'access' } as L.GeoJSONOptions);
     m.on('zoomend', () => setZoom(m.getZoom()));
+    const ro = new ResizeObserver(() => { m.invalidateSize(); renderPins.current(); });
+    ro.observe(el.current);
     map.current = m;
     if (import.meta.env.DEV) (window as unknown as { __map: L.Map }).__map = m; // lets screenshot scripts move the map
     setZoom(m.getZoom());
-    return () => { m.remove(); map.current = null; };
+    return () => { ro.disconnect(); m.remove(); map.current = null; };
   }, []);
 
   // Base map choice.
@@ -225,7 +234,7 @@ export function MapView({ sites, closedIds, selectedId, focus, origin, onSelect,
     layer.clearLayers();
     pins.current.clear();
     for (const s of sites) {
-      const mk = new ShapeMarker([s.lat, s.lon], { ...pinStyle(false, closedIds.has(s.id)), shape: s.kind === 'hut' ? 'sq' : 'circle' });
+      const mk = new ShapeMarker([s.lat, s.lon], { ...pinStyle(false, closedIds.has(s.id)), shape: s.kind === 'hut' ? 'sq' : 'circle', renderer: pinRenderer.current });
       mk.on('click', () => { setNote(null); tapPin.current?.remove(); tapPin.current = null; onSelectRef.current(s.id); });
       mk.bindTooltip(s.name, { direction: 'top', offset: [0, -8] });
       layer.addLayer(mk);
