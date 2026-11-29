@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation } from 'wouter';
-import { MapView } from '../components/MapView';
+// The map engine is big: load it the first time someone opens the map, so the list stays quick.
+const MapView = lazy(() => import('../components/MapView').then((m) => ({ default: m.MapView })));
 import { useApp } from '../lib/store';
 import { TOWNS } from '../lib/places';
 import { applyFilters, EMPTY_FILTERS, FILTER_KEYS, FILTER_LABELS, fold, hasActiveFilters, isClosedNow, regionsOf, sortByDistance, type FilterKey } from '../../shared/filters';
@@ -16,6 +17,9 @@ export function Home() {
   const [focus, setFocus] = useState<{ id: string; n: number } | null>(null);
   const [, navigate] = useLocation();
   const controls = useRef<HTMLDivElement>(null);
+  // Once the map has been opened, keep it loaded (hidden) so switching back is instant.
+  const [mapWanted, setMapWanted] = useState(view === 'map');
+  useEffect(() => { if (view === 'map') setMapWanted(true); }, [view]);
 
   const closedIds = useMemo(() => new Set((sites ?? []).filter((s) => isClosedNow(s, alerts[s.id])).map((s) => s.id)), [sites, alerts]);
   const filtered = useMemo(() => (sites ? applyFilters(sites, filters, alerts) : []), [sites, filters, alerts]);
@@ -138,29 +142,33 @@ export function Home() {
         </div>
       </div>
 
-      <MapView
-        sites={filtered}
-        closedIds={closedIds}
-        selectedId={selectedId}
-        focus={focus}
-        origin={origin}
-        onSelect={(id) => {
-          // Tapping the pin that's already picked opens its page.
-          if (id && id === selectedId) navigate(`/site/${id}`);
-          else setSelectedId(id);
-        }}
-        visible={view === 'map'}
-        card={selectedRow ? (
-          <SiteCard
-            site={selectedRow.site}
-            km={selectedRow.km}
-            closed={closedIds.has(selectedRow.site.id)}
-            alertCount={alerts[selectedRow.site.id]?.length ?? 0}
-            onClose={() => setSelectedId(null)}
-            onDetails={() => navigate(`/site/${selectedRow.site.id}`)}
+      {mapWanted && (
+        <Suspense fallback={view === 'map' ? <div className="map-shell map-loading">Loading the map…</div> : null}>
+          <MapView
+            sites={filtered}
+            closedIds={closedIds}
+            selectedId={selectedId}
+            focus={focus}
+            origin={origin}
+            onSelect={(id) => {
+              // Tapping the pin that's already picked opens its page.
+              if (id && id === selectedId) navigate(`/site/${id}`);
+              else setSelectedId(id);
+            }}
+            visible={view === 'map'}
+            card={selectedRow ? (
+              <SiteCard
+                site={selectedRow.site}
+                km={selectedRow.km}
+                closed={closedIds.has(selectedRow.site.id)}
+                alertCount={alerts[selectedRow.site.id]?.length ?? 0}
+                onClose={() => setSelectedId(null)}
+                onDetails={() => navigate(`/site/${selectedRow.site.id}`)}
+              />
+            ) : null}
           />
-        ) : null}
-      />
+        </Suspense>
+      )}
 
       {view === 'list' && (
         <>
