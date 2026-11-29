@@ -158,6 +158,7 @@ function windClass(kmh: number | null): string {
 function Weather({ site }: { site: Site }) {
   const [wx, setWx] = useState<WeatherResponse | null>(null);
   const [err, setErr] = useState(false);
+  const [all, setAll] = useState(false);
   useEffect(() => {
     let stop = false;
     setWx(null);
@@ -174,7 +175,7 @@ function Weather({ site }: { site: Site }) {
 
   return (
     <section className="section" aria-labelledby="wx-h">
-      <h2 id="wx-h">Weather, next 3 days</h2>
+      <h2 id="wx-h">Weather, next {all ? (wx?.days.length ?? 7) : 3} days</h2>
       {err && <p className="muted">Couldn’t load the forecast. You may be offline.</p>}
       {!wx && !err && <p className="muted">Loading forecast…</p>}
       {wx && (
@@ -184,7 +185,7 @@ function Weather({ site }: { site: Site }) {
               <tr><th className="label">Day</th><th className="label">Temp</th><th className="label">Wind</th><th className="label">Rain</th></tr>
             </thead>
             <tbody>
-              {wx.days.map((d, i) => (
+              {wx.days.slice(0, all ? 7 : 3).map((d, i) => (
                 <tr key={d.date}>
                   <th scope="row">
                     {dayName(d.date, i)}
@@ -200,6 +201,12 @@ function Weather({ site }: { site: Site }) {
               ))}
             </tbody>
           </table>
+          {wx.days.length > 3 && (
+            <button className="btn quiet more" aria-expanded={all} onClick={() => setAll((v) => !v)}>
+              {all ? 'Show 3 days' : `Show ${wx.days.length} days`}
+            </button>
+          )}
+          {all && <p className="muted" style={{ fontSize: 14.5 }}>Days 4 to 7 are less certain: check again closer to the time.</p>}
           <p className="muted" style={{ fontSize: 14.5, marginTop: 6 }}>
             {wx.days[0]?.sunrise && <>Sunrise {wx.days[0].sunrise}, sunset {wx.days[0].sunset} today. </>}
             Wind is the strongest average wind in the day; gusts can be much stronger, especially on tops and ridges.

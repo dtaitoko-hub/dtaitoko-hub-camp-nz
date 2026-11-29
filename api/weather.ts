@@ -1,4 +1,4 @@
-// GET /api/weather?lat=&lon=: three-day summary from MET Norway, plus sunrise and sunset.
+// GET /api/weather?lat=&lon=: seven-day summary from MET Norway, plus sunrise and sunset.
 // MET Norway terms: identify ourselves in User-Agent, round coordinates, respect caching.
 
 import { badRequest, fetchJson, json, NZ_BOUNDS, numberParam, upstreamError } from './_lib/http.js';
@@ -26,7 +26,7 @@ export async function GET(request: Request): Promise<Response> {
       `https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=${la}&lon=${lo}`,
       { headers: { 'user-agent': USER_AGENT } },
     );
-    const days = summariseDays(data.properties.timeseries, 3).map((d) => {
+    const days = summariseDays(data.properties.timeseries, 7).map((d) => {
       const t = sunTimes(d.date, la, lo);
       return { ...d, sunrise: nzTime(t?.sunrise), sunset: nzTime(t?.sunset) };
     });
