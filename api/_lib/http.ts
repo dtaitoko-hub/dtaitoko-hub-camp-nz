@@ -23,7 +23,9 @@ export function badRequest(message: string): Response {
 
 export function upstreamError(what: string, err: unknown): Response {
   console.error(what, err);
-  return new Response(JSON.stringify({ error: `Couldn’t reach ${what}. Try again shortly.` }), {
+  // The reason holds only a status code and host (never keys), to help diagnose problems.
+  const reason = err instanceof Error ? err.message.slice(0, 120) : 'unknown';
+  return new Response(JSON.stringify({ error: `Couldn’t reach ${what}. Try again shortly.`, reason }), {
     status: 502,
     headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
   });
