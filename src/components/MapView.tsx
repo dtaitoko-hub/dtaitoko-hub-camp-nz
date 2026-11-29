@@ -256,7 +256,15 @@ export function MapView({ sites, closedIds, selectedId, focus, origin, onSelect,
       // Pins and the "you are here" dot share one canvas, so nothing sits on top of the pins catching taps.
       preferCanvas: true, renderer: pinRenderer.current, zoomControl: true, attributionControl: true, minZoom: 4, maxZoom: 19,
     } as L.MapOptions);
-    m.setView(NZ_CENTRE, 5);
+    // Start where you left off (coming back from a site page, or reopening the app); otherwise all of NZ.
+    const saved = load<{ lat: number; lon: number; z: number } | null>('mapView', null);
+    if (saved) m.setView([saved.lat, saved.lon], saved.z);
+    else m.setView(NZ_CENTRE, 5);
+    m.on('moveend', () => {
+      if (!m.getSize().x) return; // hidden behind the list
+      const c = m.getCenter();
+      save('mapView', { lat: +c.lat.toFixed(5), lon: +c.lng.toFixed(5), z: m.getZoom() });
+    });
     m.attributionControl.setPrefix('');
     m.attributionControl.addAttribution('DOC, Herenga ā Nuku');
     bases.current = baseLayers();
@@ -447,14 +455,17 @@ export function MapView({ sites, closedIds, selectedId, focus, origin, onSelect,
   }, [focus, sites]);
 
   // Show "you are here" and frame the nearest sites when the origin changes.
-  const framed = useRef<string | null>(null);
+  // Frame the nearest sites when your location or town changes, but not when we're restoring
+  // a view you left (that would undo where you'd scrolled to).
+  const originKey = (o: { lat: number; lon: number } | null) => (o ? `${o.lat.toFixed(3)},${o.lon.toFixed(3)}` : null);
+  const framed = useRef<string | null>(load('mapView', null) ? originKey(origin) : null);
   useEffect(() => {
     const m = map.current;
     if (!m) return;
     youMarker.current?.remove();
     if (!origin) return;
     youMarker.current = L.circleMarker([origin.lat, origin.lon], { radius: 7, color: cssVar('--paper'), weight: 2, fillColor: cssVar('--brand'), fillOpacity: 1, interactive: false }).addTo(m);
-    const key = `${origin.lat.toFixed(3)},${origin.lon.toFixed(3)}`;
+    const key = originKey(origin)!;
     if (!visible || framed.current === key || !sites.length) return;
     framed.current = key;
     const near = [...sites]
