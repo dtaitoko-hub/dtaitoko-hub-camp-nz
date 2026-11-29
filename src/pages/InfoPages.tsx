@@ -87,7 +87,7 @@ export function CreditsPage() {
       <h2>Maps</h2>
       <p>
         Base maps from <a href="https://basemaps.linz.govt.nz/" target="_blank" rel="noreferrer">LINZ Basemaps</a>, Toitū Te Whenua LINZ, Creative Commons
-        Attribution 4.0. Until those are connected: <a href="https://opentopomap.org" target="_blank" rel="noreferrer">OpenTopoMap</a> (CC BY-SA), map data © OpenStreetMap contributors and SRTM.
+        Attribution 4.0: NZ Topo and aerial photos. The Shaded map is <a href="https://opentopomap.org" target="_blank" rel="noreferrer">OpenTopoMap</a> (CC BY-SA), map data © OpenStreetMap contributors and SRTM.
       </p>
 
       <h2>What’s not here (yet)</h2>

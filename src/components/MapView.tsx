@@ -78,24 +78,23 @@ const CLUSTER_BELOW = 9;
 const CLUSTER_CELL = 64; // px
 
 /* ---------- base maps ---------- */
+const OSM_TOPO_CREDIT =
+  'Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> contributors, SRTM | Map style © <a href="https://opentopomap.org" target="_blank" rel="noreferrer">OpenTopoMap</a> (CC BY-SA)';
+const LINZ_CREDIT = '© <a href="https://www.linz.govt.nz/" target="_blank" rel="noreferrer">Toitū Te Whenua LINZ</a> CC BY 4.0';
+
+/**
+ * Base maps, in the order shown on the switch.
+ * With a LINZ key: Topo (LINZ NZ Topo, the official topographic map), Shaded (OpenTopoMap, bold hill shading)
+ * and Aerial (LINZ aerial photos). Without one: OpenTopoMap only.
+ */
 function baseLayers(): Record<string, L.TileLayer> {
-  // Topo: OpenTopoMap, a free topographic map (CC BY-SA) built from OpenStreetMap and SRTM heights.
-  const layers: Record<string, L.TileLayer> = {
-    Topo: L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', {
-      subdomains: 'abc',
-      maxZoom: 17,
-      attribution:
-        'Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> contributors, SRTM | Map style © <a href="https://opentopomap.org" target="_blank" rel="noreferrer">OpenTopoMap</a> (CC BY-SA)',
-    }),
-  };
-  // Aerial: LINZ's aerial photos of all of New Zealand (CC BY 4.0). Appears once a LINZ Basemaps key is set.
-  if (LINZ_API_KEY) {
-    layers.Aerial = L.tileLayer(`https://basemaps.linz.govt.nz/v1/tiles/aerial/WebMercatorQuad/{z}/{x}/{y}.webp?api=${LINZ_API_KEY}`, {
-      maxZoom: 19,
-      attribution: 'Aerial imagery © <a href="https://www.linz.govt.nz/" target="_blank" rel="noreferrer">Toitū Te Whenua LINZ</a> CC BY 4.0',
+  const openTopo = L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', { subdomains: 'abc', maxZoom: 17, attribution: OSM_TOPO_CREDIT });
+  if (!LINZ_API_KEY) return { Topo: openTopo };
+  const linz = (set: string, maxNative: number) =>
+    L.tileLayer(`https://basemaps.linz.govt.nz/v1/tiles/${set}/WebMercatorQuad/{z}/{x}/{y}.webp?api=${LINZ_API_KEY}`, {
+      maxZoom: 19, maxNativeZoom: maxNative, attribution: LINZ_CREDIT,
     });
-  }
-  return layers;
+  return { Topo: linz('topo-raster', 17), Shaded: openTopo, Aerial: linz('aerial', 19) };
 }
 
 /* ---------- public access shading, fetched tile by tile from our server ---------- */
@@ -248,6 +247,7 @@ export function MapView({ sites, closedIds, selectedId, focus, origin, onSelect,
       if (n === chosen) l.addTo(m);
       else l.remove();
     }
+    m.setMaxZoom(bases.current[chosen].options.maxZoom ?? 17);
     save('base', chosen);
   }, [base]);
 
@@ -500,9 +500,11 @@ export function MapView({ sites, closedIds, selectedId, focus, origin, onSelect,
           {access ? 'Access on' : 'Can I go here?'}
         </button>
         {baseNames.length > 1 && (
-          <button className="map-btn" onClick={() => setBase((b) => (b === baseNames[0] ? baseNames[1] : baseNames[0]))}>
-            {base === baseNames[0] ? baseNames[1] : baseNames[0]}
-          </button>
+          <div className="base-switch" role="group" aria-label="Map style">
+            {baseNames.map((n) => (
+              <button key={n} aria-pressed={base === n} onClick={() => setBase(n)}>{n}</button>
+            ))}
+          </div>
         )}
       </div>
       {!note && card}
