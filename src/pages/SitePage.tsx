@@ -74,8 +74,8 @@ export function SitePage({ id }: { id: string }) {
 
       {/* Alerts and closures first */}
       {closed || siteAlerts.length > 0 ? (
-        <section className="alert-box" aria-labelledby="alerts-h">
-          <h2 id="alerts-h">{closed ? 'Closed' : 'DOC alerts'}</h2>
+        <section className={'alert-box' + (closed ? '' : ' warn')} aria-labelledby="alerts-h">
+          <h2 id="alerts-h">{closed ? 'Closed' : 'DOC alerts: read before you go'}</h2>
           {site.status === 'closed' && <p><b>DOC lists this {site.kind} as closed.</b> Check the DOC page for details and reopening dates.</p>}
           {siteAlerts.map((a, i) => (
             <div key={i}>

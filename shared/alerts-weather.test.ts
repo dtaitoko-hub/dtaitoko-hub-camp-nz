@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isClosure, parseDocAlerts, stripHtml } from './alerts.js';
+import { closesSite, isClosure, keyWord, parseDocAlerts, stripHtml } from './alerts.js';
 import { compassPoint, describeSymbol, nzDateHour, summariseDays, type MetTimestep } from './weather.js';
 import { distanceKm, tileBounds, tileFor } from './geo.js';
 
@@ -27,6 +27,34 @@ describe('alerts', () => {
     expect(parseDocAlerts([{ alerts: [{ heading: 'No id' }] }])).toEqual({});
   });
   it('strips html', () => expect(stripHtml('a<br/>b &amp; c')).toBe('a\nb & c'));
+});
+
+describe('closesSite (real DOC headings, 29 Nov 2026)', () => {
+  const camp = (name: string) => ({ name, kind: 'campsite' as const });
+  const hut = (name: string) => ({ name, kind: 'hut' as const });
+  it.each([
+    [camp('Boundary Creek Campsite'), 'Boundary Creek Campsite closed', true],
+    [camp('Sunset Bay Campsite'), 'Sunset Bay and Urupukapuka Bay campsites closed', true],
+    [camp('Motuora Island Campsite'), 'Motuora Campsite is closed', true],
+    [hut('Anderson’s Hut'), 'Anderson\'s Hut closed', true],
+    [hut('Mangakahika Hut'), 'Mangakahika Hut temporary closure', true],
+    [hut('Rogers Hut (Te Wairoa)'), 'Mangakahika Hut temporary closure', false],
+    [camp('Oturere Campsite'), 'Oturere Hut closed till mid December', false],
+    [camp('Boielles Campsite'), 'Fenceline Walk closed but access to Pukeatua Track still possible', false],
+    [hut('Big Hut'), 'Kinvara Road closed for fawning', false],
+    [hut('Cameron Hut'), 'Track towards Cameron Hut closed', false],
+    [hut('Dynamo Hut'), 'Skippers road and bridge closure', false],
+    [camp('Catchpool Valley Campsite'), 'Maire zone at Catchpool Valley Campsite closed', false],
+    [camp('Putangirua Pinnacles Campsite'), 'Putangirua Pinnacles car park closed', false],
+    [hut('Upper Makaroro Hut'), 'Gwavas Forest access closed', false],
+    [camp('Glenfalls Campsite'), 'Glenfalls Campsite reopened', false],
+    [camp('Home Bay, Motutapu Island Campsite'), 'Home Bay, Motutapu Island Campsite toilet block and southern end closed', false],
+  ])('%o: %s -> %s', (site, heading, want) => expect(closesSite({ heading }, site)).toBe(want));
+  it('picks a distinctive word from the name', () => {
+    expect(keyWord('Upper Makaroro Hut')).toBe('makaroro');
+    expect(keyWord('Big Hut')).toBe('big');
+    expect(keyWord('Ōtaki Forks Campsite')).toBe('otaki');
+  });
 });
 
 describe('weather', () => {

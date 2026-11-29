@@ -48,7 +48,7 @@ describe('applyFilters', () => {
     expect(applyFilters(sites, f({ ticks: { dogs: true } })).map((s) => s.id)).toEqual(['3']);
   });
   it('open now excludes DOC closed status and closure alerts', () => {
-    const alerts = { '1': [{ heading: 'Campsite closed', detail: '', date: null, closure: true }] };
+    const alerts = { '1': [{ heading: 'Kiosk Creek Campsite closed', detail: '', date: null, closure: true }] };
     expect(applyFilters(sites, f({ ticks: { openNow: true } }), alerts).map((s) => s.id)).toEqual(['2', '4']);
   });
   it('region and search, ignoring macrons and apostrophes', () => {

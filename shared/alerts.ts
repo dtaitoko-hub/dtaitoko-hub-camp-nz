@@ -1,4 +1,4 @@
-import type { Alert } from './types.js';
+import type { Alert, Site } from './types.js';
 
 /**
  * One entry from DOC API v2 /campsites/alerts or /huts/alerts.
@@ -64,4 +64,34 @@ export function parseDocAlerts(body: unknown): Record<string, Alert[]> {
     if (list.length) out[String(id)] = [...(out[String(id)] ?? []), ...list];
   }
   return out;
+}
+
+const GENERIC = new Set(['upper', 'lower', 'mt', 'mount', 'lake', 'the', 'old', 'new', 'north', 'south', 'east', 'west', 'little', 'te']);
+
+function fold(s: string): string {
+  return s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’'`]/g, '').toLowerCase();
+}
+
+/** The word that best identifies a site in an alert heading: "Boundary" for "Boundary Creek Campsite". */
+export function keyWord(name: string): string {
+  const words = fold(name).replace(/\(.*?\)/g, ' ').split(/[^a-z0-9]+/).filter(Boolean)
+    .filter((w) => !['campsite', 'hut', 'bivvy', 'bivouac', 'shelter', 'lodge'].includes(w));
+  return words.find((w) => !GENERIC.has(w)) ?? words[0] ?? '';
+}
+
+/**
+ * Does this alert say that this particular site is closed? DOC attaches alerts about nearby tracks, roads,
+ * bridges and car parks to many sites; those stay as alerts but don't mark the site closed.
+ * Counts as a closure when the heading names the site, uses its type (campsite or hut) and says closed,
+ * and isn't about a track, road, bridge, car park, access, zone or a partial closure.
+ */
+export function closesSite(alert: Pick<Alert, 'heading'>, site: Pick<Site, 'name' | 'kind'>): boolean {
+  const h = fold(alert.heading);
+  if (!/\bclos(ed|ure|ing)\b/.test(h)) return false;
+  if (/\b(re-?opened|reopens|reopening|now open)\b/.test(h)) return false;
+  if (/\b(track|tracks|road|roads|bridge|swingbridge|viaduct|car ?park|access|zone|partial|partially|walk|route|4wd|shelters?|toilets?|block|end|area|section|part)\b/.test(h)) return false;
+  const type = site.kind === 'hut' ? /\b(hut|huts|bivvy|bivvies)\b/ : /\b(campsites?|campground|camping)\b/;
+  if (!type.test(h)) return false;
+  const key = keyWord(site.name);
+  return !!key && new RegExp(`\\b${key}\\b`).test(h);
 }

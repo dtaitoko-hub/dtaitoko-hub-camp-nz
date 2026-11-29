@@ -1,5 +1,6 @@
 import type { Alert, Site } from './types.js';
 import { distanceKm } from './geo.js';
+import { closesSite } from './alerts.js';
 
 export const FILTER_KEYS = [
   'campsites',
@@ -48,7 +49,7 @@ export function hasActiveFilters(f: FilterState): boolean {
 }
 
 export function isClosedNow(site: Site, alerts?: Alert[]): boolean {
-  return site.status === 'closed' || !!alerts?.some((a) => a.closure);
+  return site.status === 'closed' || !!alerts?.some((a) => closesSite(a, site));
 }
 
 /** Normalise for searching: lower case, macrons and apostrophes removed. */
