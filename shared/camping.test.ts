@@ -76,3 +76,13 @@ describe('DOC tracks', () => {
     expect(trackProps({ OBJECTID: 9, CharName14: 'PUBLIC_USE', CharValue14: 'No' })).toBeNull();
   });
 });
+
+describe('fishingAnswer', () => {
+  it('marine reserve, Taupō fishery, and the general rules', async () => {
+    const { fishingAnswer } = await import('./fishing.js');
+    expect(fishingAnswer('Poor Knights Islands Marine Reserve', false)).toMatchObject({ status: 'no-fishing' });
+    expect(fishingAnswer('Poor Knights Islands Marine Reserve', false).detail).toContain('Poor Knights');
+    expect(fishingAnswer(null, true).status).toBe('taupo');
+    expect(fishingAnswer(null, false).links.map((l) => l.label)).toEqual(['Fish & Game', 'MPI fishing rules']);
+  });
+});

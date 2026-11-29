@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import type { AccessAnswer, Site } from '../../shared/types';
-import { ACCESS_CAVEATS, NOT_PUBLIC_MESSAGE, TIER_ZOOM } from '../../shared/access';
+import { ACCESS_CAVEATS, NOT_PUBLIC_MESSAGE, NOT_PUBLIC_OR_WATER_MESSAGE, TIER_ZOOM } from '../../shared/access';
 import { FC_PROHIBITED, FC_RESTRICTED } from '../../shared/camping';
 import { describeTrack, OVERLAY_ZOOM, type HuntingProps, type OverlayKind, type TrackProps } from '../../shared/doclayers';
 import { tileFor } from '../../shared/geo';
@@ -12,6 +12,14 @@ import { load, save } from '../lib/store';
 /* ---------- DOC overlays: hunting areas and tracks ---------- */
 export const HUNT_COLOURS = { permitted: '#e8590c', restricted: '#a86a00', prohibited: '#4a4a4a' } as const;
 export const TRACK_COLOUR = '#ffd43b';
+export const FISH_COLOURS = { reserve: '#c0262d', taupo: '#1f5fa8' } as const;
+
+function fishStyle(f?: GeoJSON.Feature): L.PathOptions {
+  const k = (f?.properties as { k?: string } | undefined)?.k;
+  return k === 'tf'
+    ? { color: FISH_COLOURS.taupo, weight: 3, opacity: 0.9, dashArray: '10 6', fill: false }
+    : { color: FISH_COLOURS.reserve, weight: 2.5, opacity: 1, fillColor: FISH_COLOURS.reserve, fillOpacity: 0.22 };
+}
 
 function huntStyle(f?: GeoJSON.Feature): L.PathOptions {
   const p = f?.properties as HuntingProps | undefined;
@@ -184,7 +192,7 @@ function casingStyle(f?: GeoJSON.Feature): L.PathOptions {
   return { color: '#fffdf5', weight: w + 3, opacity: 0.85, fill: false };
 }
 
-interface NotePart { label: string; title: string; text: string; list?: string[]; link?: string | null; tone?: 'warn' | 'bad' }
+interface NotePart { label: string; title: string; text: string; list?: string[]; link?: string | null; links?: { label: string; url: string }[]; tone?: 'warn' | 'bad' }
 interface Note { title: string; body: string; caution?: string; parts?: NotePart[] }
 
 interface Props {
@@ -223,6 +231,9 @@ export function MapView({ sites, closedIds, selectedId, focus, origin, onSelect,
   const [access, setAccess] = useState<boolean>(() => load('accessOn', false));
   const [hunting, setHunting] = useState<boolean>(() => load('huntingOn', false));
   const [tracks, setTracks] = useState<boolean>(() => load('tracksOn', false));
+  const [fishing, setFishing] = useState<boolean>(() => load('fishingOn', false));
+  const fishLayer = useRef<L.GeoJSON | null>(null);
+  const fishLoaded = useRef(false);
   const huntLayer = useRef<L.GeoJSON | null>(null);
   const trackLayer = useRef<L.GeoJSON | null>(null);
   const trackCasing = useRef<L.GeoJSON | null>(null);
@@ -230,8 +241,8 @@ export function MapView({ sites, closedIds, selectedId, focus, origin, onSelect,
   const overlayTiles = useRef(new Set<string>());
   const overlayDrawn = useRef(new Set<string>());
   const landTap = useRef<(e: L.LeafletMouseEvent) => void>(() => {});
-  const onOff = useRef({ access: false, hunting: false, tracks: false });
-  onOff.current = { access, hunting, tracks };
+  const onOff = useRef({ access: false, hunting: false, tracks: false, fishing: false });
+  onOff.current = { access, hunting, tracks, fishing };
   const [zoom, setZoom] = useState(5);
   const [note, setNote] = useState<Note | null>(null);
   const onSelectRef = useRef(onSelect);
@@ -268,6 +279,7 @@ export function MapView({ sites, closedIds, selectedId, focus, origin, onSelect,
     const trackPane = m.createPane('tracks');
     trackPane.style.zIndex = '370';
     trackPane.style.pointerEvents = 'none';
+    fishLayer.current = L.geoJSON(undefined, { style: fishStyle, interactive: false, pane: 'hunt', renderer: L.canvas({ padding: 0.3, pane: 'hunt' }) } as L.GeoJSONOptions);
     huntLayer.current = L.geoJSON(undefined, { style: huntStyle, interactive: false, pane: 'hunt', renderer: L.canvas({ padding: 0.3, pane: 'hunt' }) } as L.GeoJSONOptions);
     const trackRenderer = L.canvas({ padding: 0.3, pane: 'tracks' });
     trackCasing.current = L.geoJSON(undefined, { style: trackCasingStyle, interactive: false, pane: 'tracks', renderer: trackRenderer } as L.GeoJSONOptions);
@@ -310,7 +322,7 @@ export function MapView({ sites, closedIds, selectedId, focus, origin, onSelect,
           return;
         }
       }
-      if (onOff.current.access || onOff.current.hunting) landTap.current(e);
+      if (onOff.current.access || onOff.current.hunting || onOff.current.fishing) landTap.current(e);
       else onSelectRef.current(null);
     });
     const ro = new ResizeObserver(() => { m.invalidateSize(); renderPins.current(); });
@@ -542,8 +554,19 @@ export function MapView({ sites, closedIds, selectedId, focus, origin, onSelect,
             const h = a.hunting;
             parts.push({ label: 'Hunting', title: h.title, text: h.detail, link: h.link, tone: h.status === 'prohibited' ? 'bad' : h.status === 'restricted' ? 'warn' : undefined });
           }
+          if (a.fishing && onOff.current.fishing) {
+            const f = a.fishing;
+            parts.push({ label: 'Fishing', title: f.title, text: f.detail, links: f.links, tone: f.status === 'no-fishing' ? 'bad' : f.status === 'taupo' ? 'warn' : undefined });
+          }
           if (!a.public) {
-            setNote({ title: 'Private land: ask first', body: NOT_PUBLIC_MESSAGE, caution: ACCESS_CAVEATS[3], parts: parts.filter((p) => p.label !== 'Camping') });
+            // A marine reserve or the Taupō Fishery means we're probably on water; otherwise don't rule water out.
+            const water = a.fishing?.status === 'no-fishing' || a.fishing?.status === 'taupo';
+            setNote({
+              title: water ? 'Open water' : onOff.current.fishing ? 'Private land or open water' : 'Private land: ask first',
+              body: water ? '' : onOff.current.fishing ? NOT_PUBLIC_OR_WATER_MESSAGE : NOT_PUBLIC_MESSAGE,
+              caution: ACCESS_CAVEATS[3],
+              parts: parts.filter((p) => p.label !== 'Camping'),
+            });
             return;
           }
           const where = [a.name, a.managedBy ? `managed by ${a.managedBy}` : null].filter(Boolean).join(', ');
@@ -556,6 +579,22 @@ export function MapView({ sites, closedIds, selectedId, focus, origin, onSelect,
         })
         .catch(() => setNote({ title: 'Couldn’t check this spot', body: 'You may be offline. Try again when you have signal.' }));
   };
+
+  // DOC marine reserves and the Taupō Fishery: one small download for the whole country.
+  useEffect(() => {
+    const m = map.current;
+    const layer = fishLayer.current;
+    if (!m || !layer) return;
+    save('fishingOn', fishing);
+    if (!fishing) { layer.remove(); return; }
+    layer.addTo(m);
+    if (fishLoaded.current) return;
+    fishLoaded.current = true;
+    fetch('/api/fishing-areas')
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+      .then((fc: GeoJSON.FeatureCollection) => layer.addData(fc))
+      .catch(() => { fishLoaded.current = false; });
+  }, [fishing]);
 
   // DOC hunting areas and tracks: load tiles for the view while switched on.
   useEffect(() => {
@@ -618,7 +657,7 @@ export function MapView({ sites, closedIds, selectedId, focus, origin, onSelect,
   const overlayHint =
     accessHint ??
     (overlayNames && zoom < OVERLAY_ZOOM.hunting ? `Zoom in to see ${overlayNames}.` : null) ??
-    (access || hunting ? 'Tap the map to check a spot.' : tracks ? 'Tap a track for details.' : null);
+    (access || hunting || fishing ? 'Tap the map to check a spot.' : tracks ? 'Tap a track for details.' : null);
 
   return (
     <div className={'map-shell' + (access || hunting ? ' access-on' : '')} hidden={!visible}>
@@ -628,7 +667,7 @@ export function MapView({ sites, closedIds, selectedId, focus, origin, onSelect,
         <span><i className="sym-sq" />Hut</span>
         <span><i className="sym-closed" />Closed</span>
       </div>
-      {(access || hunting || tracks) && !note && !card && (
+      {(access || hunting || tracks || fishing) && !note && !card && (
         <div className="legend legend-access">
           {access && (
             <>
@@ -655,6 +694,12 @@ export function MapView({ sites, closedIds, selectedId, focus, origin, onSelect,
               <span><i className="sym-line dashed" style={{ ['--c' as string]: '#c0262d' }} />Track closed</span>
             </>
           )}
+          {fishing && (
+            <>
+              <span><i className="sym-fill" style={{ ['--c' as string]: FISH_COLOURS.reserve }} />Marine reserve: no fishing</span>
+              <span><i className="sym-line dashed" style={{ ['--c' as string]: FISH_COLOURS.taupo }} />Taupō Fishery</span>
+            </>
+          )}
           {overlayHint && <span className="key-hint">{overlayHint}</span>}
         </div>
       )}
@@ -665,6 +710,7 @@ export function MapView({ sites, closedIds, selectedId, focus, origin, onSelect,
         <div className="base-switch" role="group" aria-label="DOC layers">
           <button aria-pressed={hunting} onClick={() => setHunting((v) => !v)}>Hunting</button>
           <button aria-pressed={tracks} onClick={() => setTracks((v) => !v)}>Tracks</button>
+          <button aria-pressed={fishing} onClick={() => setFishing((v) => !v)}>Fishing</button>
         </div>
         {baseNames.length > 1 && (
           <div className="base-switch" role="group" aria-label="Map style">
@@ -688,6 +734,7 @@ export function MapView({ sites, closedIds, selectedId, focus, origin, onSelect,
                   <span>{p.text} </span>
                   {p.list && p.list.length > 0 && <ul>{p.list.map((x) => <li key={x}>{x}</li>)}</ul>}
                   {p.link && <a href={p.link} target="_blank" rel="noreferrer">DOC details</a>}
+                  {p.links?.map((l) => <a key={l.url} href={l.url} target="_blank" rel="noreferrer" style={{ marginRight: 12 }}>{l.label}</a>)}
                 </div>
               ))}
               {note.caution && <div className="muted" style={{ marginTop: 4 }}>{note.caution}</div>}

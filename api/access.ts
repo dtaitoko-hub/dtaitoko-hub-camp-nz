@@ -9,6 +9,7 @@ import type { AccessAnswer } from '../shared/types.js';
 import {
   campingAnswer, DOC_FREEDOM_CAMPING, DOC_HUNTING, huntingAnswer, type FreedomCampingRecord, type HuntingRecord,
 } from '../shared/camping.js';
+import { DOC_MARINE_RESERVES, DOC_TAUPO_FISHERY, fishingAnswer } from '../shared/fishing.js';
 
 async function firstAt<T>(layerUrl: string, lat: number, lon: number, outFields: string): Promise<T | null> {
   const fs = await arcQueryAll<{ attributes: T }>(layerUrl, {
@@ -59,10 +60,12 @@ export async function GET(request: Request): Promise<Response> {
   try {
     // Big areas first (quick); the road layer has 300,000 parcels and is slow, so only check it if needed.
     // DOC's camping and hunting layers are small and fast, so ask them at the same time.
-    const [areaHit, fc, hunt] = await Promise.all([
+    const [areaHit, fc, hunt, marine, taupo] = await Promise.all([
       lookup(la, lo, ACCESS_LAYERS.filter((l) => l.tier === 'area').map((l) => l.id), 0),
       firstAt<FreedomCampingRecord>(DOC_FREEDOM_CAMPING, la, lo, 'Name,Site_Category_Type,Condition_1,Condition_2,Condition_3,Condition_4').catch(() => null),
       firstAt<HuntingRecord>(DOC_HUNTING, la, lo, 'HuntBlockName,HuntStatus,BlockType,HuntingWebPage').catch(() => null),
+      firstAt<{ Name: string }>(DOC_MARINE_RESERVES, la, lo, 'Name').catch(() => null),
+      firstAt<{ NAME: string }>(DOC_TAUPO_FISHERY, la, lo, 'NAME').catch(() => null),
     ]);
     let found = areaHit;
     let nearby = false;
@@ -74,7 +77,7 @@ export async function GET(request: Request): Promise<Response> {
     const land = found
       ? { public: true, group: found.layer.group, managedBy: tidy(found.attrs.managed_by) }
       : { public: false };
-    const extra = { camping: campingAnswer(fc, land), hunting: huntingAnswer(hunt, land) };
+    const extra = { camping: campingAnswer(fc, land), hunting: huntingAnswer(hunt, land), fishing: fishingAnswer(marine?.Name ?? null, !!taupo) };
     const answer: AccessAnswer = found
       ? {
           public: true,

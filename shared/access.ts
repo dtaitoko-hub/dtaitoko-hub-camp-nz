@@ -47,6 +47,10 @@ export function noteFor(type: string): string | null {
 export const NOT_PUBLIC_MESSAGE =
   'This land isn’t shown as public access. Treat it as private: ask the landowner before you go on it.';
 
+/** For taps that may be on the sea or a lake, where land access rules don't apply. */
+export const NOT_PUBLIC_OR_WATER_MESSAGE =
+  'Not shown as public land. If this is land, treat it as private and ask the landowner. If you’re on the sea or a lake, land access rules don’t apply.';
+
 export const ACCESS_CAVEATS = [
   'Anything not shaded is treated as private land: ask the landowner.',
   'Marginal strips created between April 1990 and June 2007 weren’t surveyed and don’t show.',
