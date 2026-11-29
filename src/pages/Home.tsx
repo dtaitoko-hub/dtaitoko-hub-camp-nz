@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'wouter';
+import { Link, useLocation } from 'wouter';
 import { MapView } from '../components/MapView';
 import { useApp } from '../lib/store';
 import { TOWNS } from '../lib/places';
@@ -11,10 +11,11 @@ const PAGE = 20;
 
 export function Home() {
   const app = useApp();
-  const { sites, alerts, filters, setFilters, origin, selectedId, setSelectedId, shown, setShown } = app;
+  const { sites, alerts, filters, setFilters, origin, selectedId, setSelectedId, shown, setShown, view, setView } = app;
   const [showFilters, setShowFilters] = useState(false);
   const [focus, setFocus] = useState<{ id: string; n: number } | null>(null);
-  const listRef = useRef<HTMLUListElement>(null);
+  const [, navigate] = useLocation();
+  const controls = useRef<HTMLDivElement>(null);
 
   const closedIds = useMemo(() => new Set((sites ?? []).filter((s) => isClosedNow(s, alerts[s.id])).map((s) => s.id)), [sites, alerts]);
   const filtered = useMemo(() => (sites ? applyFilters(sites, filters, alerts) : []), [sites, filters, alerts]);
@@ -23,19 +24,37 @@ export function Home() {
   const tickCount = FILTER_KEYS.filter((k) => filters.ticks[k]).length + (filters.region ? 1 : 0);
   const active = hasActiveFilters(filters);
 
-  // Map pin tapped: highlight and scroll to the list row (showing more rows if needed).
-  const selectFromMap = (id: string) => {
-    setSelectedId(id);
-    const idx = rows.findIndex((r) => r.site.id === id);
-    if (idx >= shown) setShown(Math.ceil((idx + 1) / PAGE) * PAGE);
+  // The map fills the screen below the controls: keep their height in a CSS variable.
+  useEffect(() => {
+    const el = controls.current;
+    if (!el) return;
+    const set = () => document.documentElement.style.setProperty('--controls-h', `${el.offsetHeight}px`);
+    set();
+    const ro = new ResizeObserver(set);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  // Switching to the map: scroll the title away so the map gets the whole screen.
+  const show = (v: 'list' | 'map') => {
+    setView(v);
+    setShowFilters(false);
     requestAnimationFrame(() => {
-      document.getElementById(`site-${id}`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      if (v === 'map') controls.current?.scrollIntoView({ block: 'start' });
+      else if (selectedId) document.getElementById(`site-${selectedId}`)?.scrollIntoView({ block: 'center' });
     });
+  };
+
+  const showOnMap = (id: string) => {
+    setSelectedId(id);
+    setFocus({ id, n: Date.now() });
+    show('map');
   };
 
   // Coming back from a site page: put that row back in view.
   useEffect(() => {
-    if (selectedId) document.getElementById(`site-${selectedId}`)?.scrollIntoView({ block: 'center' });
+    if (view === 'list' && selectedId) document.getElementById(`site-${selectedId}`)?.scrollIntoView({ block: 'center' });
+    if (view === 'map') controls.current?.scrollIntoView({ block: 'start' });
     // only on first render of the page
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -43,100 +62,128 @@ export function Home() {
   const tick = (k: FilterKey) => setFilters({ ...filters, ticks: { ...filters.ticks, [k]: !filters.ticks[k] } });
   const clear = () => { setFilters(EMPTY_FILTERS); setShown(PAGE); };
 
+  const selectedRow = view === 'map' && selectedId ? rows.find((r) => r.site.id === selectedId) : undefined;
+
   return (
     <>
+      <div className="controls" ref={controls}>
+        <div className="wrap">
+          <div className="switch" role="group" aria-label="Show">
+            <button aria-pressed={view === 'list'} onClick={() => show('list')}>List</button>
+            <button aria-pressed={view === 'map'} onClick={() => show('map')}>Map</button>
+          </div>
+          <div className="bar">
+            <label className="sr-only" htmlFor="q">Search by name</label>
+            <input
+              id="q"
+              className="search"
+              type="search"
+              placeholder="Search by name"
+              value={filters.query}
+              onChange={(e) => { setFilters({ ...filters, query: e.target.value }); setShown(PAGE); }}
+              autoComplete="off"
+            />
+            <button className={'btn' + (showFilters ? ' on' : '')} aria-expanded={showFilters} aria-controls="filters" onClick={() => setShowFilters((v) => !v)}>
+              Filters{tickCount ? ` (${tickCount})` : ''}
+            </button>
+            {active && <button className="btn quiet" onClick={clear}>Clear</button>}
+          </div>
+
+          {showFilters && (
+            <div className="filters" id="filters">
+              <div className="ticks">
+                {FILTER_KEYS.map((k) => (
+                  <label key={k} className="tick">
+                    <input type="checkbox" checked={!!filters.ticks[k]} onChange={() => tick(k)} />
+                    {FILTER_LABELS[k]}
+                  </label>
+                ))}
+              </div>
+              <div className="filter-row">
+                <label className="label" htmlFor="region">Region</label>
+                <select id="region" className="select" value={filters.region ?? ''} onChange={(e) => setFilters({ ...filters, region: e.target.value || null })}>
+                  <option value="">All of New Zealand</option>
+                  {regions.map((r) => <option key={r} value={r}>{r}</option>)}
+                </select>
+                <button className="btn quiet" onClick={clear} disabled={!active}>Clear filters</button>
+                <button className="btn" onClick={() => setShowFilters(false)}>Done</button>
+              </div>
+              {filters.ticks.openNow && app.alertsAvailable === false && (
+                <p className="muted" style={{ marginTop: 8, fontSize: 14.5 }}>
+                  “Open now” uses DOC’s open/closed status. Live DOC alerts aren’t connected yet, so check the DOC page before you go.
+                </p>
+              )}
+              <p className="muted" style={{ marginTop: 8, fontSize: 14.5 }}>
+                Free is worked out from DOC’s campsite and hut categories. Facilities are as DOC lists them; if DOC doesn’t say, the site won’t show under that filter.
+              </p>
+            </div>
+          )}
+        </div>
+      </div>
+
       <MapView
         sites={filtered}
         closedIds={closedIds}
         selectedId={selectedId}
         focus={focus}
         origin={origin}
-        onSelect={selectFromMap}
-      />
-      <BackToTop />
-      <div className="wrap">
-        <div className="bar">
-          <label className="sr-only" htmlFor="q">Search by name</label>
-          <input
-            id="q"
-            className="search"
-            type="search"
-            placeholder="Search by name"
-            value={filters.query}
-            onChange={(e) => { setFilters({ ...filters, query: e.target.value }); setShown(PAGE); }}
-            autoComplete="off"
+        onSelect={setSelectedId}
+        visible={view === 'map'}
+        card={selectedRow ? (
+          <SiteCard
+            site={selectedRow.site}
+            km={selectedRow.km}
+            closed={closedIds.has(selectedRow.site.id)}
+            alertCount={alerts[selectedRow.site.id]?.length ?? 0}
+            onClose={() => setSelectedId(null)}
+            onDetails={() => navigate(`/site/${selectedRow.site.id}`)}
           />
-          <button className={'btn' + (showFilters ? ' on' : '')} aria-expanded={showFilters} aria-controls="filters" onClick={() => setShowFilters((v) => !v)}>
-            Filters{tickCount ? ` (${tickCount})` : ''}
-          </button>
-          {active && <button className="btn quiet" onClick={clear}>Clear</button>}
-        </div>
+        ) : null}
+      />
 
-        {showFilters && (
-          <div className="filters" id="filters">
-            <div className="ticks">
-              {FILTER_KEYS.map((k) => (
-                <label key={k} className="tick">
-                  <input type="checkbox" checked={!!filters.ticks[k]} onChange={() => tick(k)} />
-                  {FILTER_LABELS[k]}
-                </label>
-              ))}
-            </div>
-            <div className="filter-row">
-              <label className="label" htmlFor="region">Region</label>
-              <select id="region" className="select" value={filters.region ?? ''} onChange={(e) => setFilters({ ...filters, region: e.target.value || null })}>
-                <option value="">All of New Zealand</option>
-                {regions.map((r) => <option key={r} value={r}>{r}</option>)}
-              </select>
-              <button className="btn quiet" onClick={clear} disabled={!active}>Clear filters</button>
-            </div>
-            {filters.ticks.openNow && app.alertsAvailable === false && (
-              <p className="muted" style={{ marginTop: 8, fontSize: 14.5 }}>
-                “Open now” uses DOC’s open/closed status. Live DOC alerts aren’t connected yet, so check the DOC page before you go.
-              </p>
+      {view === 'list' && (
+        <>
+          <BackToTop />
+          <div className="wrap">
+            <WhereFrom />
+
+            {app.sitesError && <p className="empty"><b>{app.sitesError}</b></p>}
+            {!sites && !app.sitesError && <p className="empty muted">Loading DOC campsites and huts…</p>}
+
+            {sites && (
+              <>
+                <div className="count" aria-live="polite" style={{ marginBottom: 6 }}>
+                  {rows.length === sites.length ? `All ${rows.length} campsites and huts` : `${rows.length} of ${sites.length} match`}
+                  {origin ? ', nearest first' : ', A to Z'}
+                </div>
+                {rows.length === 0 ? (
+                  <p className="empty">Nothing matches. <button className="linkish" onClick={clear}>Clear filters</button></p>
+                ) : (
+                  <ul className="list">
+                    {rows.slice(0, shown).map(({ site, km }) => (
+                      <SiteRow
+                        key={site.id}
+                        site={site}
+                        km={km}
+                        closed={closedIds.has(site.id)}
+                        alertCount={alerts[site.id]?.length ?? 0}
+                        selected={site.id === selectedId}
+                        onOpen={() => setSelectedId(site.id)}
+                        onMap={() => showOnMap(site.id)}
+                      />
+                    ))}
+                  </ul>
+                )}
+                {rows.length > shown && (
+                  <button className="btn more" onClick={() => setShown(shown + PAGE)}>
+                    Show {Math.min(PAGE, rows.length - shown)} more ({rows.length - shown} further away)
+                  </button>
+                )}
+              </>
             )}
-            <p className="muted" style={{ marginTop: 8, fontSize: 14.5 }}>
-              Free is worked out from DOC’s campsite and hut categories. Facilities are as DOC lists them; if DOC doesn’t say, the site won’t show under that filter.
-            </p>
           </div>
-        )}
-
-        <WhereFrom />
-
-        {app.sitesError && <p className="empty"><b>{app.sitesError}</b></p>}
-        {!sites && !app.sitesError && <p className="empty muted">Loading DOC campsites and huts…</p>}
-
-        {sites && (
-          <>
-            <div className="count" aria-live="polite" style={{ marginBottom: 6 }}>
-              {rows.length === sites.length ? `All ${rows.length} campsites and huts` : `${rows.length} of ${sites.length} match`}
-              {origin ? ', nearest first' : ', A to Z'}
-            </div>
-            {rows.length === 0 ? (
-              <p className="empty">Nothing matches. <button className="linkish" onClick={clear}>Clear filters</button></p>
-            ) : (
-              <ul className="list" ref={listRef}>
-                {rows.slice(0, shown).map(({ site, km }) => (
-                  <SiteRow
-                    key={site.id}
-                    site={site}
-                    km={km}
-                    closed={closedIds.has(site.id)}
-                    alertCount={alerts[site.id]?.length ?? 0}
-                    selected={site.id === selectedId}
-                    onPick={() => { setSelectedId(site.id); setFocus({ id: site.id, n: Date.now() }); }}
-                  />
-                ))}
-              </ul>
-            )}
-            {rows.length > shown && (
-              <button className="btn more" onClick={() => setShown(shown + PAGE)}>
-                Show {Math.min(PAGE, rows.length - shown)} more ({rows.length - shown} further away)
-              </button>
-            )}
-          </>
-        )}
-      </div>
+        </>
+      )}
     </>
   );
 }
@@ -157,7 +204,7 @@ function BackToTop() {
   );
 }
 
-function SiteRow({ site, km, closed, alertCount, selected, onPick }: { site: Site; km: number | null; closed: boolean; alertCount: number; selected: boolean; onPick: () => void }) {
+function factsFor(site: Site): string[] {
   const f = site.facilities;
   const facts: string[] = [];
   if (site.free === true) facts.push('Free');
@@ -170,25 +217,59 @@ function SiteRow({ site, km, closed, alertCount, selected, onPick }: { site: Sit
   if (f.showers) facts.push('Showers');
   if (site.dogs === 'yes') facts.push('Dogs');
   if (site.dogs === 'permit') facts.push('Dogs by permit');
+  return facts;
+}
+
+interface RowProps { site: Site; km: number | null; closed: boolean; alertCount: number }
+
+function SiteSummary({ site, km, closed, alertCount }: RowProps) {
   return (
-    <li id={`site-${site.id}`} className={'item' + (selected ? ' selected' : '')}>
-      <button className="item-main" onClick={onPick} aria-pressed={selected}>
-        <span className="item-name">
-          <i className={'sym ' + (closed ? 'sym-x ' : '') + (site.kind === 'hut' ? 'sym-hut' : 'sym-camp')} aria-hidden="true" />
-          {site.name}
-        </span>
-        <span className="item-meta">
-          <span className="kind">{site.kind === 'hut' ? 'Hut' : 'Campsite'}</span>
-          {[site.place ?? site.region, km != null ? formatDistance(km) : null].filter(Boolean).join(' · ')}
-        </span>
-        <span className="item-facts">
-          {closed && <span className="closed">Closed</span>}
-          {!closed && alertCount > 0 && <span className="caution">DOC alert</span>}
-          {facts.map((t) => <span key={t}>{t}</span>)}
-        </span>
+    <>
+      <span className="item-name">
+        <i className={'sym ' + (closed ? 'sym-x ' : '') + (site.kind === 'hut' ? 'sym-hut' : 'sym-camp')} aria-hidden="true" />
+        {site.name}
+      </span>
+      <span className="item-meta">
+        <span className="kind">{site.kind === 'hut' ? 'Hut' : 'Campsite'}</span>
+        {[site.place ?? site.region, km != null ? formatDistance(km) : null].filter(Boolean).join(' · ')}
+      </span>
+      <span className="item-facts">
+        {closed && <span className="closed">Closed</span>}
+        {!closed && alertCount > 0 && <span className="caution">DOC alert</span>}
+        {factsFor(site).map((t) => <span key={t}>{t}</span>)}
+      </span>
+    </>
+  );
+}
+
+const PinIcon = () => (
+  <svg viewBox="0 0 28 40" aria-hidden="true">
+    <path d="M14 1C7 1 1.5 6.4 1.5 13.3 1.5 22.8 14 39 14 39s12.5-16.2 12.5-25.7C26.5 6.4 21 1 14 1z" fill="currentColor" />
+    <circle cx="14" cy="13.5" r="4.8" fill="var(--paper)" />
+  </svg>
+);
+
+function SiteRow({ selected, onOpen, onMap, ...p }: RowProps & { selected: boolean; onOpen: () => void; onMap: () => void }) {
+  return (
+    <li id={`site-${p.site.id}`} className={'item' + (selected ? ' selected' : '')}>
+      <Link href={`/site/${p.site.id}`} className="item-main" onClick={onOpen}>
+        <SiteSummary {...p} />
+      </Link>
+      <button className="item-map" onClick={onMap} aria-label={`Show ${p.site.name} on the map`}>
+        <PinIcon />
+        Map
       </button>
-      <Link href={`/site/${site.id}`} className="item-go" aria-label={`Details for ${site.name}`}>›</Link>
     </li>
+  );
+}
+
+function SiteCard({ onClose, onDetails, ...p }: RowProps & { onClose: () => void; onDetails: () => void }) {
+  return (
+    <div className="site-card" role="dialog" aria-label={p.site.name}>
+      <button className="close" aria-label="Close" onClick={onClose}>×</button>
+      <SiteSummary {...p} />
+      <button className="btn btn-link" onClick={onDetails}>Details, weather and directions ›</button>
+    </div>
   );
 }
 

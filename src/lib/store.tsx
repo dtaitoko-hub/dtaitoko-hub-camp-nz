@@ -41,6 +41,9 @@ interface AppState {
   /** how many list rows are showing, kept so coming back from a site page lands in the same spot */
   shown: number;
   setShown: (n: number) => void;
+  /** home screen shows the list or the map */
+  view: 'list' | 'map';
+  setView: (v: 'list' | 'map') => void;
 }
 
 const Ctx = createContext<AppState | null>(null);
@@ -62,6 +65,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [filters, setFilters] = useState<FilterState>(EMPTY_FILTERS);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [shown, setShown] = useState(20);
+  const [view, setView] = useState<'list' | 'map'>('list');
 
   useEffect(() => {
     let stop = false;
@@ -121,8 +125,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo<AppState>(
-    () => ({ sites, sitesError, fetched, alerts, alertsAvailable, origin, gps, useGps, setPlace, filters, setFilters, selectedId, setSelectedId, shown, setShown }),
-    [sites, sitesError, fetched, alerts, alertsAvailable, origin, gps, useGps, setPlace, filters, selectedId, shown],
+    () => ({ sites, sitesError, fetched, alerts, alertsAvailable, origin, gps, useGps, setPlace, filters, setFilters, selectedId, setSelectedId, shown, setShown, view, setView }),
+    [sites, sitesError, fetched, alerts, alertsAvailable, origin, gps, useGps, setPlace, filters, selectedId, shown, view],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

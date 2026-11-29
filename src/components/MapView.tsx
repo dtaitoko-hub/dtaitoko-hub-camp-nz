@@ -1,15 +1,20 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-// One finger scrolls the page; two fingers move the map (otherwise a swipe on the map can't scroll the list).
-import 'leaflet-gesture-handling';
-import 'leaflet-gesture-handling/dist/leaflet-gesture-handling.css';
 import type { AccessAnswer, Site } from '../../shared/types';
 import { ACCESS_CAVEATS, NOT_PUBLIC_MESSAGE, TIER_ZOOM } from '../../shared/access';
 import { FC_PROHIBITED, FC_RESTRICTED } from '../../shared/camping';
 import { tileFor } from '../../shared/geo';
 import { LINZ_API_KEY } from '../config';
 import { load, save } from '../lib/store';
+
+/* Leaflet can run one last canvas redraw after the map has been removed (leaving the page): skip it. */
+const canvasProto = L.Canvas.prototype as unknown as { _redraw: () => void; _ctx?: unknown; _map?: unknown; _redrawRequest: unknown };
+const redraw = canvasProto._redraw;
+canvasProto._redraw = function (this: typeof canvasProto) {
+  if (!this._map || !this._ctx) { this._redrawRequest = null; return; }
+  redraw.call(this);
+};
 
 /* ---------- campsite circles and hut squares, drawn on one canvas so 1,300 pins stay fast ---------- */
 type Shape = 'circle' | 'sq';
@@ -93,12 +98,16 @@ interface Props {
   selectedId: string | null;
   focus: { id: string; n: number } | null;
   origin: { lat: number; lon: number } | null;
-  onSelect: (id: string) => void;
+  onSelect: (id: string | null) => void;
+  /** false while the list is showing: the map stays loaded but hidden */
+  visible: boolean;
+  /** card shown for the selected pin */
+  card: ReactNode;
 }
 
 const NZ_CENTRE: L.LatLngTuple = [-41.0, 173.5];
 
-export function MapView({ sites, closedIds, selectedId, focus, origin, onSelect }: Props) {
+export function MapView({ sites, closedIds, selectedId, focus, origin, onSelect, visible, card }: Props) {
   const el = useRef<HTMLDivElement>(null);
   const map = useRef<L.Map | null>(null);
   const pins = useRef(new Map<string, L.CircleMarker>());
@@ -121,15 +130,6 @@ export function MapView({ sites, closedIds, selectedId, focus, origin, onSelect 
     if (!el.current || map.current) return;
     const m = L.map(el.current, {
       preferCanvas: true, zoomControl: true, attributionControl: true, minZoom: 4, maxZoom: 17,
-      gestureHandling: true,
-      gestureHandlingOptions: {
-        duration: 1500,
-        text: {
-          touch: 'Use two fingers to move the map',
-          scroll: 'Use Ctrl + scroll to zoom the map',
-          scrollMac: 'Use \u2318 + scroll to zoom the map',
-        },
-      },
     } as L.MapOptions);
     m.setView(NZ_CENTRE, 5);
     m.attributionControl.setPrefix('');
@@ -165,7 +165,7 @@ export function MapView({ sites, closedIds, selectedId, focus, origin, onSelect 
     pins.current.clear();
     for (const s of sites) {
       const mk = new ShapeMarker([s.lat, s.lon], { ...pinStyle(false, closedIds.has(s.id)), shape: s.kind === 'hut' ? 'sq' : 'circle' });
-      mk.on('click', () => onSelectRef.current(s.id));
+      mk.on('click', () => { setNote(null); tapPin.current?.remove(); tapPin.current = null; onSelectRef.current(s.id); });
       mk.bindTooltip(s.name, { direction: 'top', offset: [0, -6] });
       mk.addTo(layer);
       pins.current.set(s.id, mk);
@@ -181,6 +181,16 @@ export function MapView({ sites, closedIds, selectedId, focus, origin, onSelect 
       if (sel) mk.bringToFront();
     }
   }, [selectedId, closedIds, sites]);
+
+  // Shown again after the list: Leaflet needs to re-measure the map.
+  useEffect(() => {
+    const m = map.current;
+    if (!m || !visible) return;
+    m.invalidateSize();
+    const s = focus && sites.find((x) => x.id === focus.id);
+    if (s) m.setView([s.lat, s.lon], Math.max(m.getZoom(), 12), { animate: false });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visible]);
 
   // Centre on a site when the list asks.
   useEffect(() => {
@@ -199,15 +209,17 @@ export function MapView({ sites, closedIds, selectedId, focus, origin, onSelect 
     if (!origin) return;
     youMarker.current = L.circleMarker([origin.lat, origin.lon], { radius: 7, color: cssVar('--paper'), weight: 2, fillColor: cssVar('--brand'), fillOpacity: 1, interactive: false }).addTo(m);
     const key = `${origin.lat.toFixed(3)},${origin.lon.toFixed(3)}`;
-    if (framed.current === key || !sites.length) return;
+    if (!visible || framed.current === key || !sites.length) return;
     framed.current = key;
     const near = [...sites]
       .map((s) => ({ s, d: (s.lat - origin.lat) ** 2 + ((s.lon - origin.lon) * Math.cos((origin.lat * Math.PI) / 180)) ** 2 }))
       .sort((a, b) => a.d - b.d)
       .slice(0, 8);
     const b = L.latLngBounds([[origin.lat, origin.lon], ...near.map(({ s }) => [s.lat, s.lon] as L.LatLngTuple)]);
+    if (focus) return; // a site was picked from the list: centre on that instead
     m.fitBounds(b, { padding: [24, 24], maxZoom: 11 });
-  }, [origin, sites]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [origin, sites, visible]);
 
   // Public access layer: load tiles for the view, answer taps.
   useEffect(() => {
@@ -260,6 +272,7 @@ export function MapView({ sites, closedIds, selectedId, focus, origin, onSelect 
 
     const onTap = (e: L.LeafletMouseEvent) => {
       const { lat, lng } = e.latlng;
+      onSelectRef.current(null);
       // Drop a pin so you can see exactly which spot the answer is about.
       if (tapPin.current) tapPin.current.setLatLng(e.latlng);
       else tapPin.current = L.marker(e.latlng, { icon: TAP_PIN, interactive: false, keyboard: false, zIndexOffset: 1000 }).addTo(m);
@@ -309,7 +322,7 @@ export function MapView({ sites, closedIds, selectedId, focus, origin, onSelect 
     access && zoom < TIER_ZOOM.area ? 'Zoom in to see public access land.' : access && zoom < TIER_ZOOM.fine ? 'Zoom in further for roads, strips and easements.' : null;
 
   return (
-    <div className="map-shell">
+    <div className="map-shell" hidden={!visible}>
       <div ref={el} className="map" role="application" aria-label="Map of campsites and huts" />
       <div className="legend" aria-hidden="true">
         <span><i className="sym-circle" />Campsite</span>
@@ -328,7 +341,8 @@ export function MapView({ sites, closedIds, selectedId, focus, origin, onSelect 
           </button>
         )}
       </div>
-      {(note || accessHint) && (
+      {!note && card}
+      {(note || (!card && accessHint)) && (
         <div className="map-note" role="status" aria-live="polite">
           {note ? (
             <>

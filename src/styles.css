@@ -95,7 +95,7 @@ p { margin: 0 0 0.6em; }
 .offline { margin-top: 6px; background: var(--ink); color: var(--paper); font-family: var(--font-label); font-size: 12.5px; font-weight: 600; padding: 6px 10px; }
 
 /* Main screen: map on top, list below */
-.map-shell { position: sticky; top: 0; z-index: 5; height: var(--map-h); border-bottom: 1px solid var(--ink); background: var(--paper-2); }
+.map-shell { position: relative; z-index: 1; height: calc(100dvh - var(--controls-h, 120px)); border-bottom: 1px solid var(--ink); background: var(--paper-2); }
 .map { position: absolute; inset: 0; }
 .map-tools { position: absolute; z-index: 1000; top: 8px; right: 8px; display: flex; flex-direction: column; gap: 6px; align-items: flex-end; }
 .map-btn {
@@ -157,7 +157,7 @@ p { margin: 0 0 0.6em; }
 
 /* Site list */
 .list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--ink); }
-.item { display: flex; align-items: stretch; border-bottom: 1px solid var(--rule); scroll-margin-top: calc(var(--map-h) + 8px); }
+.item { display: flex; align-items: stretch; border-bottom: 1px solid var(--rule); scroll-margin-top: calc(var(--controls-h, 120px) + 8px); }
 .item.selected { background: var(--paper-2); box-shadow: inset 4px 0 0 var(--brand); }
 .item-main { flex: 1; min-width: 0; text-align: left; background: none; border: 0; padding: 10px 6px 10px 8px; cursor: pointer; }
 .item-name { font-family: var(--font-display); font-weight: 700; font-size: 18.5px; line-height: 1.2; display: block; }
@@ -363,3 +363,34 @@ body {
   font-family: var(--font-map); font-weight: 700; font-size: 15px; letter-spacing: 0.08em; text-transform: uppercase;
   box-shadow: 3px 3px 0 var(--rule);
 }
+
+/* Map / List switch */
+.map-shell[hidden] { display: none; }
+.controls { position: sticky; top: 0; z-index: 1050; background: var(--paper); border-bottom: 1px solid var(--ink); }
+.controls .bar { padding: 8px 0 8px; }
+.switch { display: grid; grid-template-columns: 1fr 1fr; border: 2px solid var(--ink); margin-top: 8px; }
+.switch button {
+  min-height: 44px; border: 0; background: var(--paper); color: var(--ink); cursor: pointer;
+  font-family: var(--font-map); font-weight: 700; font-size: 16px; letter-spacing: 0.14em; text-transform: uppercase;
+}
+.switch button + button { border-left: 2px solid var(--ink); }
+.switch button[aria-pressed='true'] { background: var(--ink); color: var(--paper); }
+.controls .filters { max-height: 60vh; overflow-y: auto; }
+
+/* List rows: the row opens the site; the Map button shows it on the map */
+a.item-main { color: inherit; text-decoration: none; display: block; }
+.item-map {
+  flex: none; width: 58px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+  border: 0; border-left: 1px solid var(--rule); background: none; color: var(--contour); cursor: pointer;
+  font-family: var(--font-map); font-weight: 700; font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase;
+}
+.item-map svg { width: 18px; height: 24px; }
+
+/* Card for a tapped pin */
+.site-card {
+  position: absolute; z-index: 1000; left: 15px; right: 15px; bottom: 15px; max-width: 460px;
+  background: var(--paper); border: 1px solid var(--ink); box-shadow: 3px 3px 0 var(--rule); padding: 8px 10px 10px;
+}
+.site-card .item-name { font-size: 21px; }
+.site-card .close { position: absolute; right: 4px; top: 2px; background: none; border: 0; font-size: 22px; min-width: 40px; min-height: 40px; cursor: pointer; color: var(--ink); }
+.site-card .btn { margin-top: 8px; width: 100%; }
