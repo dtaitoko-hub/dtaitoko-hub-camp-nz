@@ -454,3 +454,4 @@ a.item-main { color: inherit; text-decoration: none; display: block; }
 /* Map view: the map takes exactly the rest of the screen, so nothing is pushed off and nothing needs scrolling */
 .map-shell { height: calc(100dvh - var(--map-top, 200px)) !important; min-height: 320px; }
 .legend { pointer-events: none; }
+.site-card { cursor: pointer; }

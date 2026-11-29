@@ -144,7 +144,11 @@ export function Home() {
         selectedId={selectedId}
         focus={focus}
         origin={origin}
-        onSelect={setSelectedId}
+        onSelect={(id) => {
+          // Tapping the pin that's already picked opens its page.
+          if (id && id === selectedId) navigate(`/site/${id}`);
+          else setSelectedId(id);
+        }}
         visible={view === 'map'}
         card={selectedRow ? (
           <SiteCard
@@ -317,10 +321,10 @@ function SiteRow({ selected, onOpen, onMap, ...p }: RowProps & { selected: boole
 
 function SiteCard({ onClose, onDetails, ...p }: RowProps & { onClose: () => void; onDetails: () => void }) {
   return (
-    <div className="site-card" role="dialog" aria-label={p.site.name}>
-      <button className="close" aria-label="Close" onClick={onClose}>×</button>
+    <div className="site-card" role="dialog" aria-label={p.site.name} onClick={onDetails}>
+      <button className="close" aria-label="Close" onClick={(e) => { e.stopPropagation(); onClose(); }}>×</button>
       <SiteSummary {...p} />
-      <button className="btn btn-link" onClick={onDetails}>Details, weather and directions ›</button>
+      <button className="btn btn-link">Open: details, weather and directions ›</button>
     </div>
   );
 }
