@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
+// One finger scrolls the page; two fingers move the map (otherwise a swipe on the map can't scroll the list).
+import 'leaflet-gesture-handling';
+import 'leaflet-gesture-handling/dist/leaflet-gesture-handling.css';
 import type { AccessAnswer, Site } from '../../shared/types';
 import { ACCESS_CAVEATS, NOT_PUBLIC_MESSAGE, TIER_ZOOM } from '../../shared/access';
 import { FC_PROHIBITED, FC_RESTRICTED } from '../../shared/camping';
@@ -60,11 +63,13 @@ function baseLayers(): Record<string, L.TileLayer> {
       });
     return { Topo: linz('topo-raster', 'webp'), Aerial: linz('aerial', 'webp') };
   }
-  // Development fallback only: production uses LINZ Basemaps.
+  // Until the LINZ key is set: OpenTopoMap, a free topographic map (CC BY-SA) built from OpenStreetMap and SRTM heights.
   return {
-    Map: L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      maxZoom: 18,
-      attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a>',
+    Topo: L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', {
+      subdomains: 'abc',
+      maxZoom: 17,
+      attribution:
+        'Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> contributors, SRTM | Map style © <a href="https://opentopomap.org" target="_blank" rel="noreferrer">OpenTopoMap</a> (CC BY-SA)',
     }),
   };
 }
@@ -114,7 +119,18 @@ export function MapView({ sites, closedIds, selectedId, focus, origin, onSelect 
   // Create the map once.
   useEffect(() => {
     if (!el.current || map.current) return;
-    const m = L.map(el.current, { preferCanvas: true, zoomControl: true, attributionControl: true, minZoom: 4, maxZoom: 18, tap: true } as L.MapOptions);
+    const m = L.map(el.current, {
+      preferCanvas: true, zoomControl: true, attributionControl: true, minZoom: 4, maxZoom: 17,
+      gestureHandling: true,
+      gestureHandlingOptions: {
+        duration: 1500,
+        text: {
+          touch: 'Use two fingers to move the map',
+          scroll: 'Use Ctrl + scroll to zoom the map',
+          scrollMac: 'Use \u2318 + scroll to zoom the map',
+        },
+      },
+    } as L.MapOptions);
     m.setView(NZ_CENTRE, 5);
     m.attributionControl.setPrefix('');
     m.attributionControl.addAttribution('DOC, Herenga ā Nuku');

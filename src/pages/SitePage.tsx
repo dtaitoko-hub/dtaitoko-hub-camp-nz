@@ -109,7 +109,9 @@ export function SitePage({ id }: { id: string }) {
         <p className="muted" style={{ fontSize: 14.5 }}>Directions go to the spot itself. Most huts and backcountry sites are a walk, boat or bike ride from the nearest road: check the DOC page for the route.</p>
       ) : null}
 
-      {site.intro && <p style={{ fontSize: 18 }}>{site.intro}</p>}
+      <Weather site={site} />
+
+      {site.intro && <p style={{ fontSize: 18, marginTop: 14 }}>{site.intro}</p>}
 
       <section className="section">
         <h2>Fees and booking</h2>
@@ -142,7 +144,6 @@ export function SitePage({ id }: { id: string }) {
         )}
       </section>
 
-      <Weather site={site} />
     </div>
   );
 }
