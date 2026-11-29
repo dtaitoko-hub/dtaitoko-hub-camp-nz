@@ -15,7 +15,7 @@ export async function GET(): Promise<Response> {
     return json(body, { browser: 600, edge: 600 });
   }
   try {
-    const headers = { 'x-api-key': key, accept: 'application/json' };
+    const headers = { 'x-api-key': key.trim(), accept: 'application/json' };
     const [camps, huts] = await Promise.all([
       fetchJson<unknown>(`${API}/campsites/alerts`, { headers }),
       fetchJson<unknown>(`${API}/huts/alerts`, { headers }),

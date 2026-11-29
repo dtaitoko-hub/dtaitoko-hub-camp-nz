@@ -43,7 +43,11 @@ export const NZ_BOUNDS = { minLat: -53, maxLat: -28, minLon: 165, maxLon: 180 };
 
 export async function fetchJson<T>(url: string, init: RequestInit = {}, timeoutMs = 25000): Promise<T> {
   const res = await fetch(url, { ...init, signal: AbortSignal.timeout(timeoutMs) });
-  if (!res.ok) throw new Error(`${res.status} ${res.statusText} from ${new URL(url).host}`);
+  if (!res.ok) {
+    // Gateways explain refusals in a short message ("Forbidden", "Missing Authentication Token"): keep it for diagnosis.
+    const said = (await res.text().catch(() => '')).replace(/\s+/g, ' ').slice(0, 80);
+    throw new Error(`${res.status} ${res.statusText} from ${new URL(url).host}${said ? `: ${said}` : ''}`);
+  }
   return (await res.json()) as T;
 }
 
