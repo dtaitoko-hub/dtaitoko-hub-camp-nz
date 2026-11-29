@@ -48,15 +48,45 @@ export function Layout({ children }: { children: ReactNode }) {
             On iPhone or iPad: tap Share in Safari, then <b>Add to Home Screen</b>. It opens like an app and keeps the site list for offline use.
           </p>
         )}
-        <div className="masthead">
-          <Link href="/">{APP_NAME}</Link>
-          <span className="sub">DOC campsites, huts and public access land</span>
+        <div className="titleblock">
+          <div className="tb-main">
+            <span className="tb-kicker">Aotearoa New Zealand · Camping map</span>
+            <Link href="/" className="tb-title">{APP_NAME}</Link>
+            <span className="tb-sub">DOC campsites, huts and public access</span>
+          </div>
+          <div className="tb-side" aria-hidden="true">
+            <NorthArrow />
+            <ScaleBar />
+          </div>
         </div>
         {!online && <div className="offline">Offline: showing saved data. Weather and alerts may be out of date.</div>}
       </header>
       <main>{children}</main>
       <Footer />
     </>
+  );
+}
+
+function NorthArrow() {
+  return (
+    <svg className="north" viewBox="0 0 24 36" width="20" height="30">
+      <path d="M12 2 L20 30 L12 24 L4 30 Z" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
+      <path d="M12 2 L12 24 L4 30 Z" fill="currentColor" />
+      <text x="12" y="36" textAnchor="middle" fontSize="7" fontWeight="700" fill="currentColor" fontFamily="var(--font-label)">N</text>
+    </svg>
+  );
+}
+
+function ScaleBar() {
+  return (
+    <svg className="scale" viewBox="0 0 64 16" width="58" height="15">
+      <rect x="1" y="2" width="15.5" height="4" fill="currentColor" />
+      <rect x="16.5" y="2" width="15.5" height="4" fill="none" stroke="currentColor" strokeWidth="1" />
+      <rect x="32" y="2" width="15.5" height="4" fill="currentColor" />
+      <rect x="47.5" y="2" width="15.5" height="4" fill="none" stroke="currentColor" strokeWidth="1" />
+      <text x="1" y="14" fontSize="6" fill="currentColor" fontFamily="var(--font-label)">0</text>
+      <text x="63" y="14" fontSize="6" textAnchor="end" fill="currentColor" fontFamily="var(--font-label)">km</text>
+    </svg>
   );
 }
 

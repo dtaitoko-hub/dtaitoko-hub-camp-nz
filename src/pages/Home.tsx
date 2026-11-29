@@ -156,7 +156,10 @@ function SiteRow({ site, km, closed, alertCount, selected, onPick }: { site: Sit
   return (
     <li id={`site-${site.id}`} className={'item' + (selected ? ' selected' : '')}>
       <button className="item-main" onClick={onPick} aria-pressed={selected}>
-        <span className="item-name">{site.name}</span>
+        <span className="item-name">
+          <i className={'sym ' + (closed ? 'sym-x ' : '') + (site.kind === 'hut' ? 'sym-hut' : 'sym-camp')} aria-hidden="true" />
+          {site.name}
+        </span>
         <span className="item-meta">
           <span className="kind">{site.kind === 'hut' ? 'Hut' : 'Campsite'}</span>
           {[site.place ?? site.region, km != null ? formatDistance(km) : null].filter(Boolean).join(' · ')}
