@@ -71,7 +71,8 @@ export default defineConfig(({ mode }) => {
             { urlPattern: /\/api\/weather\?/, handler: 'NetworkFirst', options: { cacheName: 'weather', networkTimeoutSeconds: 6, expiration: { maxEntries: 60, maxAgeSeconds: 3 * 24 * 3600 } } },
             { urlPattern: /\/api\/access-tile\?/, handler: 'StaleWhileRevalidate', options: { cacheName: 'access-tiles', expiration: { maxEntries: 400, maxAgeSeconds: month } } },
             { urlPattern: /\/api\/access\?/, handler: 'NetworkFirst', options: { cacheName: 'access', networkTimeoutSeconds: 6, expiration: { maxEntries: 200, maxAgeSeconds: month } } },
-            { urlPattern: /^https:\/\/(basemaps\.linz\.govt\.nz|tile\.openstreetmap\.org|[abc]\.tile\.opentopomap\.org)\//, handler: 'CacheFirst', options: { cacheName: 'map-tiles', expiration: { maxEntries: 2000, maxAgeSeconds: month }, cacheableResponse: { statuses: [0, 200] } } },
+            // The map engine fetches tiles with CORS, so only readable (200) tiles are kept; opaque ones would fail.
+            { urlPattern: /^https:\/\/(basemaps\.linz\.govt\.nz|tile\.openstreetmap\.org|[abc]\.tile\.opentopomap\.org)\//, handler: 'CacheFirst', options: { cacheName: 'map-tiles-v2', expiration: { maxEntries: 2000, maxAgeSeconds: month }, cacheableResponse: { statuses: [200] } } },
             { urlPattern: /^https:\/\/www\.doc\.govt\.nz\/thumbs\//, handler: 'CacheFirst', options: { cacheName: 'photos', expiration: { maxEntries: 150, maxAgeSeconds: month }, cacheableResponse: { statuses: [0, 200] } } },
             { urlPattern: /^https:\/\/fonts\.(googleapis|gstatic)\.com\//, handler: 'CacheFirst', options: { cacheName: 'fonts', expiration: { maxEntries: 20, maxAgeSeconds: 12 * month }, cacheableResponse: { statuses: [0, 200] } } },
           ],
