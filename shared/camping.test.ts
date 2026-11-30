@@ -91,6 +91,6 @@ describe('fishingAnswer', () => {
     expect(fishingAnswer(null, true).status).toBe('taupo');
     expect(fishingAnswer(null, false, 'The Noises High Protection Area').status).toBe('high-protection');
     expect(fishingAnswer('Some Marine Reserve', false, 'Some HPA').status).toBe('no-fishing');
-    expect(fishingAnswer(null, false).links.map((l) => l.label)).toEqual(['Fish & Game', 'MPI fishing rules']);
+    expect(fishingAnswer(null, false).links.map((l) => l.label)).toEqual(['Fish & Game', 'MPI fishing rules', 'Tides and sea conditions (Tight Lines)']);
   });
 });

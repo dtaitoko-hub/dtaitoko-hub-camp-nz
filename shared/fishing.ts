@@ -17,6 +17,8 @@ export const LINKS = {
   fishAndGame: 'https://fishandgame.org.nz/',
   docFishing: 'https://www.doc.govt.nz/parks-and-recreation/things-to-do/fishing/',
   docMarineReserves: 'https://www.doc.govt.nz/marinereserves',
+  /** Canvasland's free fishing-conditions app: tides, marine forecast, bite times. */
+  tightLines: 'https://tightlines.canvasland.co.nz',
 } as const;
 
 export interface FishingAnswer {
@@ -58,6 +60,7 @@ export function fishingAnswer(marineReserve: string | null, inTaupoFishery: bool
     links: [
       { label: 'Fish & Game', url: LINKS.fishAndGame },
       { label: 'MPI fishing rules', url: LINKS.mpiRules },
+      { label: 'Tides and sea conditions (Tight Lines)', url: LINKS.tightLines },
     ],
   };
 }
