@@ -89,8 +89,8 @@ export function Home() {
       <div className="controls" ref={controls}>
         <div className="wrap">
           <div className="switch" role="group" aria-label="Show">
-            <button aria-pressed={view === 'list'} onClick={() => show('list')}>List</button>
             <button aria-pressed={view === 'map'} onClick={() => show('map')}>Map</button>
+            <button aria-pressed={view === 'list'} onClick={() => show('list')}>List</button>
           </div>
           <div className="bar">
             <label className="sr-only" htmlFor="q">Search by name</label>

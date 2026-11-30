@@ -65,7 +65,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [filters, setFilters] = useState<FilterState>(EMPTY_FILTERS);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [shown, setShown] = useState(20);
-  const [view, setView] = useState<'list' | 'map'>('list');
+  const [view, setView] = useState<'list' | 'map'>('map');
 
   useEffect(() => {
     let stop = false;
