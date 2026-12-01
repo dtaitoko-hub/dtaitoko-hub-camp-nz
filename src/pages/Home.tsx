@@ -3,6 +3,7 @@ import { Link, useLocation } from 'wouter';
 // The map engine is big: load it the first time someone opens the map, so the list stays quick.
 const MapView = lazy(() => import('../components/MapView').then((m) => ({ default: m.MapView })));
 import { useApp } from '../lib/store';
+import { ViewSwitch } from '../components/ViewSwitch';
 import { TOWNS } from '../lib/places';
 import { applyFilters, EMPTY_FILTERS, FILTER_KEYS, FILTER_LABELS, fold, hasActiveFilters, isClosedNow, regionsOf, sortByDistance, type FilterKey } from '../../shared/filters';
 import { formatDistance } from '../../shared/geo';
@@ -88,10 +89,7 @@ export function Home() {
     <>
       <div className="controls" ref={controls}>
         <div className="wrap">
-          <div className="switch" role="group" aria-label="Show">
-            <button aria-pressed={view === 'map'} onClick={() => show('map')}>Map</button>
-            <button aria-pressed={view === 'list'} onClick={() => show('list')}>List</button>
-          </div>
+          <ViewSwitch current={view} onShow={show} />
           <div className="bar">
             <label className="sr-only" htmlFor="q">Search by name</label>
             <input
