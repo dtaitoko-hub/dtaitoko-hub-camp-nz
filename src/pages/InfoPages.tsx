@@ -83,6 +83,11 @@ export function CreditsPage() {
         Forecasts from <a href="https://api.met.no/" target="_blank" rel="noreferrer">MET Norway</a> (the Norwegian Meteorological Institute), licensed under
         Creative Commons Attribution 4.0. Sunrise and sunset are calculated.
       </p>
+      <p>
+        The wind map and the wind every 3 hours on site pages are from <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo</a>,
+        licensed under Creative Commons Attribution 4.0. The animated wind layer comes from Canvasland’s fishing app, Tight Lines.
+        The sun’s path, solar panel angle and expected charge are calculated here (NOAA’s solar position method and a simple clear-sky model, adjusted for MET Norway’s cloud forecast).
+      </p>
 
       <h2>Maps</h2>
       <p>

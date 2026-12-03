@@ -1,8 +1,8 @@
-// GET /api/weather?lat=&lon=: seven-day summary from MET Norway, plus sunrise and sunset.
+// GET /api/weather?lat=&lon=: seven-day summary from MET Norway, plus sunrise, sunset and hourly cloud (for solar charge).
 // MET Norway terms: identify ourselves in User-Agent, round coordinates, respect caching.
 
 import { badRequest, fetchJson, json, NZ_BOUNDS, numberParam, upstreamError } from './_lib/http.js';
-import { summariseDays, NZ_TZ, type MetTimestep } from '../shared/weather.js';
+import { cloudByHour, summariseDays, NZ_TZ, type MetTimestep } from '../shared/weather.js';
 import { sunTimes } from '../shared/sun.js';
 import type { WeatherResponse } from '../shared/types.js';
 
@@ -28,7 +28,7 @@ export async function GET(request: Request): Promise<Response> {
     );
     const days = summariseDays(data.properties.timeseries, 7).map((d) => {
       const t = sunTimes(d.date, la, lo);
-      return { ...d, sunrise: nzTime(t?.sunrise), sunset: nzTime(t?.sunset) };
+      return { ...d, sunrise: nzTime(t?.sunrise), sunset: nzTime(t?.sunset), cloud: cloudByHour(data.properties.timeseries, d.date) };
     });
     const body: WeatherResponse = { days, updated: data.properties.meta.updated_at ?? null };
     return json(body, { browser: 1800, edge: 1800 });
