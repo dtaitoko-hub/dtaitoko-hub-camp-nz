@@ -4,6 +4,7 @@ import { Layout } from './components/Layout';
 import { Home } from './pages/Home';
 import { SitePage } from './pages/SitePage';
 import { PackPage } from './pages/PackPage';
+import { GoingPage, HeadingPage, SharedSpotRoute } from './pages/TripPages';
 import { AccessPage, AwningCarePage, CreditsPage } from './pages/InfoPages';
 
 export default function App() {
@@ -14,6 +15,9 @@ export default function App() {
           <Route path="/"><Home /></Route>
           <Route path="/site/:id">{(p) => <SitePage id={p.id} />}</Route>
           <Route path="/pack"><PackPage /></Route>
+          <Route path="/spot"><SharedSpotRoute /></Route>
+          <Route path="/going"><GoingPage /></Route>
+          <Route path="/heading"><HeadingPage /></Route>
           <Route path="/access"><AccessPage /></Route>
           <Route path="/credits"><CreditsPage /></Route>
           <Route path="/awning-care"><AwningCarePage /></Route>

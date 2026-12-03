@@ -4,6 +4,7 @@ import { Link, useLocation } from 'wouter';
 const MapView = lazy(() => import('../components/MapView').then((m) => ({ default: m.MapView })));
 import { useApp } from '../lib/store';
 import { ViewSwitch } from '../components/ViewSwitch';
+import { FlagIcon, MySpots, SpotCard, SpotSheet, type Sheet } from '../components/Spots';
 import { TOWNS } from '../lib/places';
 import { applyFilters, EMPTY_FILTERS, FILTER_KEYS, FILTER_LABELS, fold, hasActiveFilters, isClosedNow, regionsOf, sortByDistance, type FilterKey } from '../../shared/filters';
 import { formatDistance } from '../../shared/geo';
@@ -13,7 +14,12 @@ const PAGE = 20;
 
 export function Home() {
   const app = useApp();
-  const { sites, alerts, filters, setFilters, origin, selectedId, setSelectedId, shown, setShown, view, setView } = app;
+  const { sites, alerts, filters, setFilters, origin, selectedId, setSelectedId, shown, setShown, view, setView, spots, sharedSpot, setSharedSpot, spotFocus, focusSpot } = app;
+  const [sheet, setSheet] = useState<Sheet | null>(null);
+  const allSpots = useMemo(() => (sharedSpot ? [sharedSpot, ...spots] : spots), [sharedSpot, spots]);
+  const selectedSpot = spotFocus ? allSpots.find((s) => s.id === spotFocus.id) : undefined;
+  // A spot takes over from a site picked from the list, so the map doesn't jump back to that site.
+  useEffect(() => { if (spotFocus) setFocus(null); }, [spotFocus]);
   const [showFilters, setShowFilters] = useState(false);
   const [focus, setFocus] = useState<{ id: string; n: number } | null>(null);
   const [, navigate] = useLocation();
@@ -85,6 +91,36 @@ export function Home() {
 
   const selectedRow = view === 'map' && selectedId ? rows.find((r) => r.site.id === selectedId) : undefined;
 
+  const markAt = (lat: number, lon: number) => {
+    const s = app.addSpot({ lat, lon, name: '', note: '', at: new Date().toISOString() });
+    focusSpot(s.id);
+    setSheet({ mode: 'edit', id: s.id, fresh: true });
+  };
+  const closeSpot = () => {
+    if (spotFocus?.id === sharedSpot?.id) setSharedSpot(null);
+    focusSpot(null);
+  };
+
+  const mapCard = sheet ? (
+    <SpotSheet
+      key={sheet.mode === 'edit' ? sheet.id : 'menu'}
+      sheet={sheet}
+      onClose={() => setSheet(null)}
+      onMarked={(s) => { focusSpot(s.id); setSheet({ mode: 'edit', id: s.id, fresh: true }); }}
+    />
+  ) : selectedSpot ? (
+    <SpotCard spot={selectedSpot} onClose={closeSpot} onEdit={() => setSheet({ mode: 'edit', id: selectedSpot.id, fresh: false })} />
+  ) : selectedRow ? (
+    <SiteCard
+      site={selectedRow.site}
+      km={selectedRow.km}
+      closed={closedIds.has(selectedRow.site.id)}
+      alertCount={alerts[selectedRow.site.id]?.length ?? 0}
+      onClose={() => setSelectedId(null)}
+      onDetails={() => navigate(`/site/${selectedRow.site.id}`)}
+    />
+  ) : null;
+
   return (
     <>
       <div className="controls" ref={controls}>
@@ -152,18 +188,23 @@ export function Home() {
               // Tapping the pin that's already picked opens its page.
               if (id && id === selectedId) navigate(`/site/${id}`);
               else setSelectedId(id);
+              if (id) { focusSpot(null); setSheet(null); }
             }}
             visible={view === 'map'}
-            card={selectedRow ? (
-              <SiteCard
-                site={selectedRow.site}
-                km={selectedRow.km}
-                closed={closedIds.has(selectedRow.site.id)}
-                alertCount={alerts[selectedRow.site.id]?.length ?? 0}
-                onClose={() => setSelectedId(null)}
-                onDetails={() => navigate(`/site/${selectedRow.site.id}`)}
-              />
-            ) : null}
+            card={mapCard}
+            spots={allSpots}
+            selectedSpotId={selectedSpot?.id ?? null}
+            spotFocus={spotFocus}
+            onSelectSpot={(id) => {
+              if (id) { focusSpot(id); setSheet(null); }
+              else if (spotFocus && !sheet) closeSpot();
+            }}
+            onMarkAt={markAt}
+            tools={
+              <button className={'map-icon spot-tool' + (sheet?.mode === 'menu' ? ' on' : '')} onClick={() => setSheet((v) => (v?.mode === 'menu' ? null : { mode: 'menu' }))} aria-expanded={sheet?.mode === 'menu'} aria-label="Mark or share a spot">
+                <FlagIcon />
+              </button>
+            }
           />
         </Suspense>
       )}
@@ -173,6 +214,10 @@ export function Home() {
           <BackToTop />
           <div className="wrap">
             <WhereFrom />
+            <MySpots
+              onMap={(id) => { focusSpot(id); setSheet(null); show('map'); }}
+              onMarkHere={() => { setSheet({ mode: 'menu', autoMark: true }); show('map'); }}
+            />
 
             {app.sitesError && <p className="empty"><b>{app.sitesError}</b></p>}
             {!sites && !app.sitesError && <p className="empty muted">Loading DOC campsites and huts…</p>}
