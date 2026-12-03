@@ -12,6 +12,8 @@ import { describeTrack, OVERLAY_ZOOM, type OverlayKind, type TrackProps } from '
 import { tileFor } from '../../shared/geo';
 import { LINZ_API_KEY } from '../config';
 import { load, save } from '../lib/store';
+import { WindLayer } from './WindLayer';
+import { SunLayer } from './SunLayer';
 
 /* ======================================================================
    Map on MapLibre: rotates (two fingers, compass resets north), tilts into
@@ -213,6 +215,9 @@ export function MapView({ sites, closedIds, selectedId, focus, origin, onSelect,
     access: load('accessOn', false), hunting: load('huntingOn', false), tracks: load('tracksOn', false), fishing: load('fishingOn', false),
   }));
   const [threeD, setThreeD] = useState<boolean>(() => !!LINZ_API_KEY && load('threeD', false));
+  const [wind, setWind] = useState<boolean>(() => load('windOn', false));
+  const [sun, setSun] = useState<boolean>(() => load('sunOn', false));
+  useEffect(() => { save('windOn', wind); save('sunOn', sun); }, [wind, sun]);
   const [bearing, setBearing] = useState(0);
   const [zoom, setZoom] = useState(5);
   const [panel, setPanel] = useState(false);
@@ -577,7 +582,8 @@ export function MapView({ sites, closedIds, selectedId, focus, origin, onSelect,
   };
 
   const toggle = (k: Overlay) => setOn((o) => ({ ...o, [k]: !o[k] }));
-  const activeCount = Object.values(on).filter(Boolean).length;
+  const activeCount = Object.values(on).filter(Boolean).length + (wind ? 1 : 0) + (sun ? 1 : 0);
+  const picked = selectedId ? sites.find((s) => s.id === selectedId) ?? null : null;
   const hint =
     on.access && zoom < TIER_ZOOM.area ? 'Zoom in to see public access land.'
     : on.access && zoom < TIER_ZOOM.fine ? 'Zoom in further for paper roads, strips and easements.'
@@ -602,6 +608,13 @@ export function MapView({ sites, closedIds, selectedId, focus, origin, onSelect,
           </svg>
         </button>
       </div>
+
+      {(wind || sun) && (
+        <div className="map-bars">
+          {wind && <WindLayer map={ready ? map.current : null} visible={visible} beforeLayer="hunt-fill" here={picked && { lat: picked.lat, lon: picked.lon, name: picked.name }} />}
+          {sun && <SunLayer map={ready ? map.current : null} point={picked ? { lat: picked.lat, lon: picked.lon, label: picked.name } : origin ? { lat: origin.lat, lon: origin.lon, label: (origin as { label?: string }).label ?? 'your location' } : null} />}
+        </div>
+      )}
 
       {hint && !note && !card && !panel && <div className="map-hint">{hint}</div>}
 
@@ -633,6 +646,12 @@ export function MapView({ sites, closedIds, selectedId, focus, origin, onSelect,
             <LayerRow label="Fishing" sub="Marine reserves, Taupō Fishery, rules" on={on.fishing} onClick={() => toggle('fishing')}>
               <Key c={FISH_COLOURS.reserve} t="Marine reserve: no fishing" /><Key c={FISH_COLOURS.highProtection} t="High protection" dashed />
               <Key c={FISH_COLOURS.taupo} t="Taupō Fishery" line dashed />
+            </LayerRow>
+            <LayerRow label="Wind" sub="Animated forecast for the next 3 days" on={wind} onClick={() => setWind((v) => !v)}>
+              <span className="key">Colours show wind speed in km/h; white streaks drift downwind. Controls are at the top of the map.</span>
+            </LayerRow>
+            <LayerRow label="Sun path" sub="Sunrise, sunset and solar panel angle" on={sun} onClick={() => setSun((v) => !v)}>
+              <span className="key">Drawn at the picked site, or your location. Orange arc: the sun’s path; dashed lines: where it rises and sets.</span>
             </LayerRow>
           </div>
           <div className="lp-section lp-pins">

@@ -18,11 +18,19 @@ npm run preview    # production build with offline support, on http://localhost:
 - `api/`: Vercel functions. Each fetches from the official source, tidies the data and sets edge caching, so the phone makes few, small requests.
   - `/api/sites`: all DOC campsites and huts (about 1,280), cached for a day. About 66 KB with brotli.
   - `/api/alerts`: DOC alerts and closures, cached for an hour. Needs `DOC_API_KEY`.
-  - `/api/weather?lat&lon`: 3-day MET Norway summary with sunrise and sunset, cached for 30 minutes.
+  - `/api/weather?lat&lon`: 7-day MET Norway summary with sunrise, sunset and hourly cloud (for the solar estimate), cached for 30 minutes.
+  - `/api/wind-grid?area`: 72 hours of hourly wind, gusts and direction on a grid for one area, from Open-Meteo, cached at the edge for 6 hours. Drives the wind map and the wind table on site pages.
   - `/api/access?lat&lon`: what kind of public access land a point is on.
   - `/api/access-tile?tier&z&x&y`: public access shapes for one map tile, cached for a week.
 - `shared/`: data normalisation, filters, distance and weather code used by both, with tests.
-- Offline: a service worker keeps the app, the site list, viewed weather, access tiles and map tiles.
+- Offline: a service worker keeps the app, the site list, viewed weather, wind grids, access tiles and map tiles.
+
+### Wind map and sun path
+
+- **Wind** (Layers, Wind): animated wind ported from Tight Lines. A colour wash of speed (km/h) drawn under the pins, white streaks drifting downwind, optional arrows, Wind/Gust, play and a 3-day slider. The wash is worked out only for the area in view at about a quarter of screen resolution and redrawn only when the hour changes or the view moves well away, so zooming far in stays smooth. Code: `src/components/windRender.ts`, `WindLayer.tsx`; areas in `shared/wind-grid.ts`.
+- **Wind areas**: a coarse whole-country grid (drawn underneath, and on its own when zoomed out) plus six regional grids that overlap: Northland and Auckland; Waikato, Bay of Plenty, Taupō and Tongariro; Taranaki, Hawke’s Bay and Wellington; Nelson, Marlborough, Kaikōura and Buller; Canterbury, West Coast and Aoraki; Otago, Southland, Fiordland and Rakiura. Points are 0.3° to 0.4° apart (about 30 to 40 km), using Open-Meteo’s land cells corrected to each point’s height.
+- **Open-Meteo request budget**: each grid point counts as one Open-Meteo call. One refresh of all seven areas is 807 calls. Each area is cached at the edge for 6 hours (served stale while it refreshes), so it is fetched at most 4 times a day per Vercel cache region: at most about 3,200 calls a day if every area is viewed in every 6-hour window, against the free tier’s 10,000 a day, 5,000 an hour and 600 a minute. Site pages reuse the same grids, so they add nothing. If all seven areas expired and were asked for in the same minute it would exceed 600 for that minute; in practice they refresh one by one. The free tier is for non-commercial use: set `OPEN_METEO_API_KEY` to use a paid plan.
+- **Sun path** (Layers, Sun path): a sun-path compass lying flat on the map at the picked site, your location or the map centre, for any day: where the sun rises and sets, the hours, the sun now, and solar panel advice. Site pages have the same in “Sun and solar”. Maths in `shared/sun.ts` (NOAA solar position, a simple clear-sky model, and MET Norway’s hourly cloud for the expected charge).
 
 See `docs/data-sources.md` for what each source provides, its licence and its limits, and `docs/freedom-camping-research.md` for council freedom camping data and other layers.
 
@@ -39,6 +47,8 @@ See `docs/data-sources.md` for what each source provides, its licence and its li
 |---|---|---|
 | `DOC_API_KEY` | server | DOC API v2 key, for alerts and closures. Without it the app says alerts aren't connected and links to DOC. |
 | `WEATHER_USER_AGENT` | server | MET Norway asks for an app name and contact, e.g. `CampNZ/1.0 (+https://camping.canvasland.co.nz; contact@…)`. |
+| `OPEN_METEO_API_KEY` | server | Optional. Open-Meteo paid plan key for the wind map. Without it the free endpoint is used (non-commercial terms). |
+| `WIND_GRID_FIXTURE` | server, local only | Set to `1` to serve a made-up wind grid when Open-Meteo can't be reached (development and screenshots). Never set it on Vercel. |
 | `VITE_LINZ_API_KEY` | browser | LINZ Basemaps key (public by design). Without it the map falls back to OpenStreetMap, which is for development only. |
 
 Never commit real keys. `.env` is git-ignored; copy `.env.example` to `.env` for local work.

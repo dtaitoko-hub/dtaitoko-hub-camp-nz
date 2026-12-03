@@ -41,6 +41,10 @@ Works for NZ; the response includes an `Expires` header for caching. Has tempera
 
 **No wind gusts for NZ.** `wind_speed_of_gust` is missing from both the compact and complete forecasts (it's only provided for the Nordic area). Terms: identifying User-Agent with contact details, respect `Expires`, no more than 4 decimal places in coordinates, credit "MET Norway" (CC BY 4.0, data from the Norwegian Meteorological Institute).
 
+## Wind: Open-Meteo forecast API
+
+Used for the wind map and the wind table on site pages, because MET Norway has no gusts for NZ. One request can ask for many places at once (we send up to 100 per request), but **each place counts as one call** against the limits: free tier 10,000 calls a day, 5,000 an hour, 600 a minute, non-commercial use only; paid plans use `customer-api.open-meteo.com` with an `apikey`. We ask for 72 hours of `wind_speed_10m`, `wind_gusts_10m` and `wind_direction_10m` in km/h on land cells (corrected to the point's height). Licence CC BY 4.0, credit "Open-Meteo". See README.md for the grid areas and the request budget.
+
 ## Base map: LINZ Basemaps
 
 **A key is required.** Tiles without one return 400 "API Key Invalid: missing". Standard keys are issued automatically by the Basemaps website but expire after 90 days and are capped at 1,000 requests a minute. For a public app, email basemaps@linz.govt.nz for Developer access: free, keys don't expire, and they can be locked to our domain. Licence CC BY 4.0, credit "Toitū Te Whenua LINZ".
