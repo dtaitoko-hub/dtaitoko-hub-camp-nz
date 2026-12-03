@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useSearch } from 'wouter';
 import { load, save, SHARED_SPOT_ID, useApp } from '../lib/store';
+import { livePath, useLive } from '../lib/live';
+import { ID_RE } from '../../shared/live';
 import { absoluteUrl, copyText, SHARE_RESULT_TEXT, shareOrCopy } from '../lib/share';
 import { LINKS } from '../config';
 import { fold } from '../../shared/filters';
@@ -36,6 +38,31 @@ export function SharedSpotRoute() {
     <div className="wrap">
       <Link href="/" className="back">‹ Map</Link>
       <p className="empty">This link doesn’t have a spot in it. It may have been cut short when it was copied: ask for it again.</p>
+    </div>
+  );
+}
+
+/* ======================================================================
+   /live/<id>  someone's live location: open the map with a pin that moves
+   ====================================================================== */
+export function LiveRoute({ id }: { id: string }) {
+  const [, navigate] = useLocation();
+  const { focusSpot, setView } = useApp();
+  const { watch } = useLive();
+  const ok = ID_RE.test(id);
+  useEffect(() => {
+    if (!ok) return;
+    watch(id);
+    focusSpot(SHARED_SPOT_ID);
+    setView('map');
+    navigate('/', { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id]);
+  if (ok) return null;
+  return (
+    <div className="wrap">
+      <Link href="/" className="back">‹ Map</Link>
+      <p className="empty">This live location link isn’t complete. Ask for it again.</p>
     </div>
   );
 }
@@ -133,6 +160,8 @@ export function HeadingPage() {
   const [who, setWho] = useState(() => load<string>('tripWho', ''));
   const [note, setNote] = useState(() => load<string>('tripNote', ''));
   const [result, setResult] = useState('');
+  const { sharing } = useLive();
+  const [withLive, setWithLive] = useState(true);
   useEffect(() => { window.scrollTo(0, 0); }, []);
   useEffect(() => { save('tripWho', who); }, [who]);
   useEffect(() => { save('tripNote', note); }, [note]);
@@ -170,7 +199,7 @@ export function HeadingPage() {
   const trip: Trip | null = dest ? { ...dest, leave: fromLocalInput(leave), back: fromLocalInput(back), who: who.trim() || undefined, note: note.trim() || undefined } : null;
   const backBeforeLeave = !!(trip?.leave && trip.back && trip.back <= trip.leave);
   const url = trip ? absoluteUrl(tripPath(trip)) : '';
-  const message = trip ? tripMessage(trip) : '';
+  const message = trip ? tripMessage(trip) + (sharing && withLive ? `\nLive location: ${absoluteUrl(livePath(sharing.id))}` : '') : '';
 
   const share = async () => { if (trip) setResult(SHARE_RESULT_TEXT[await shareOrCopy(tripHeadline(trip), message, url)]); };
   const copy = async () => { setResult((await copyText(`${message}\n${url}`)) ? SHARE_RESULT_TEXT.copied : SHARE_RESULT_TEXT.failed); };
@@ -227,6 +256,13 @@ export function HeadingPage() {
         <span className="label">Notes</span>
         <textarea className="search" style={{ width: '100%' }} rows={3} maxLength={200} placeholder="Route, vehicle and rego, when you’ll next have signal" value={note} onChange={(e) => setNote(e.target.value)} />
       </label>
+
+      {sharing && (
+        <label className="tick" style={{ marginTop: 10 }}>
+          <input type="checkbox" checked={withLive} onChange={(e) => setWithLive(e.target.checked)} />
+          Include my live location link ({sharing.name})
+        </label>
+      )}
 
       {trip ? (
         <section className="share-box" aria-labelledby="preview-h">

@@ -1,5 +1,6 @@
 // Marked spots, "where I am" and "heading to" shares.
 // Nothing here talks to a server: a share link carries everything in its URL, and saved spots stay on the phone.
+// Positions are kept exactly as the GPS gave them; only the text people read is shortened to 5 decimals.
 
 /** A place someone marked: a camp spot, a trailhead, where the truck is parked. */
 export interface Spot {
@@ -32,7 +33,6 @@ export interface Trip {
 
 const MAX_TEXT = 200;
 const clip = (s: string | null | undefined, n = MAX_TEXT) => (s ?? '').trim().slice(0, n);
-const round = (x: number) => Math.round(x * 1e5) / 1e5; // about 1 m
 
 /** A real latitude and longitude; anything else in a link is treated as junk. */
 export function validLatLon(lat: number, lon: number): boolean {
@@ -48,7 +48,7 @@ function validIso(s: string | null): string | undefined {
 /* ---------- links that open the app ---------- */
 
 export function spotPath(s: Pick<Spot, 'lat' | 'lon' | 'name' | 'note' | 'acc' | 'at'>): string {
-  const q = new URLSearchParams({ lat: String(round(s.lat)), lon: String(round(s.lon)) });
+  const q = new URLSearchParams({ lat: String(s.lat), lon: String(s.lon) });
   if (s.name.trim()) q.set('n', clip(s.name, 80));
   if (s.note.trim()) q.set('t', clip(s.note));
   if (s.acc != null && s.acc > 0) q.set('acc', String(Math.round(s.acc)));
@@ -64,7 +64,7 @@ export function parseSpot(search: string): Omit<Spot, 'id'> | null {
   if (!q.get('lat') || !q.get('lon') || !validLatLon(lat, lon)) return null;
   const acc = Number(q.get('acc'));
   return {
-    lat: round(lat), lon: round(lon),
+    lat, lon,
     name: clip(q.get('n'), 80), note: clip(q.get('t')),
     ...(acc > 0 ? { acc: Math.round(acc) } : {}),
     at: validIso(q.get('at')) ?? '',
@@ -72,7 +72,7 @@ export function parseSpot(search: string): Omit<Spot, 'id'> | null {
 }
 
 export function tripPath(t: Trip): string {
-  const q = new URLSearchParams({ to: clip(t.to, 80), lat: String(round(t.lat)), lon: String(round(t.lon)) });
+  const q = new URLSearchParams({ to: clip(t.to, 80), lat: String(t.lat), lon: String(t.lon) });
   if (t.site) q.set('site', t.site);
   if (t.leave) q.set('leave', t.leave);
   if (t.back) q.set('back', t.back);
@@ -87,7 +87,7 @@ export function parseTrip(search: string): Trip | null {
   const lon = Number(q.get('lon'));
   if (!q.get('lat') || !q.get('lon') || !validLatLon(lat, lon)) return null;
   const site = q.get('site');
-  const t: Trip = { to: clip(q.get('to'), 80) || 'a marked spot', lat: round(lat), lon: round(lon) };
+  const t: Trip = { to: clip(q.get('to'), 80) || 'a marked spot', lat, lon };
   if (site && /^[\w-]{1,64}$/.test(site)) t.site = site;
   const leave = validIso(q.get('leave'));
   const back = validIso(q.get('back'));
@@ -103,11 +103,11 @@ export function parseTrip(search: string): Trip | null {
 /* ---------- links anyone can open, with or without the app ---------- */
 
 export function googleMapsUrl(lat: number, lon: number): string {
-  return `https://www.google.com/maps/search/?api=1&query=${round(lat)},${round(lon)}`;
+  return `https://www.google.com/maps/search/?api=1&query=${lat},${lon}`;
 }
 
 export function appleMapsUrl(lat: number, lon: number, name?: string): string {
-  const q = new URLSearchParams({ ll: `${round(lat)},${round(lon)}` });
+  const q = new URLSearchParams({ ll: `${lat},${lon}` });
   if (name?.trim()) q.set('q', name.trim());
   return `https://maps.apple.com/?${q}`;
 }

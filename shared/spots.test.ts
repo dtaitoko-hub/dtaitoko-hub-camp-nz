@@ -5,11 +5,11 @@ import { appleMapsUrl, formatWhen, googleMapsUrl, parseSpot, parseTrip, spotMess
 const NOW = new Date('2026-12-02T21:00:00Z');
 
 describe('spot links', () => {
-  it('round-trips a spot through its link', () => {
+  it('round-trips a spot through its link, keeping the exact position', () => {
     const s = { lat: -39.123456789, lon: 175.987654321, name: 'Truck parked', note: 'Gate code 1234', acc: 12.4, at: '2026-12-03T00:00:00.000Z' };
     const path = spotPath(s);
     expect(path.startsWith('/spot?')).toBe(true);
-    expect(parseSpot(path.slice(path.indexOf('?')))).toEqual({ lat: -39.12346, lon: 175.98765, name: 'Truck parked', note: 'Gate code 1234', acc: 12, at: s.at });
+    expect(parseSpot(path.slice(path.indexOf('?')))).toEqual({ lat: -39.123456789, lon: 175.987654321, name: 'Truck parked', note: 'Gate code 1234', acc: 12, at: s.at });
   });
 
   it('rejects links without a usable position', () => {
