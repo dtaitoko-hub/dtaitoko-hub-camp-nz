@@ -2,6 +2,8 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useLocation } from 'wouter';
 import { APP_NAME, LINKS } from '../config';
 import { useApp, useOnline, useTheme, type ThemeMode } from '../lib/store';
+import { useLive } from '../lib/live';
+import { ago } from '../../shared/live';
 import logo from '../assets/canvasland-logo.png';
 import logoNight from '../assets/canvasland-logo-night.png';
 
@@ -89,11 +91,30 @@ export function Layout({ children }: { children: ReactNode }) {
             <ScaleBar />
           </div>
         </div>}
+        <LiveBar />
         {!online && <div className="offline">Offline: showing saved data. Weather and alerts may be out of date.</div>}
       </header>
       <main>{children}</main>
       <Footer />
     </>
+  );
+}
+
+/** While sharing live location: a bar on every screen, so it's never on by accident. */
+function LiveBar() {
+  const { sharing, lastSent, problem, stop } = useLive();
+  const [, tick] = useState(0);
+  useEffect(() => {
+    if (!sharing) return;
+    const t = setInterval(() => tick((n) => n + 1), 15e3);
+    return () => clearInterval(t);
+  }, [sharing]);
+  if (!sharing) return null;
+  return (
+    <div className="live-bar" role="status">
+      <span><i className="live-dot" aria-hidden="true" /><b>Sharing live location</b>{lastSent ? `, sent ${ago(lastSent)}` : ''}. Keep the app open.{problem ? ` ${problem}` : ''}</span>
+      <button onClick={stop}>Stop</button>
+    </div>
   );
 }
 

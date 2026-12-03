@@ -6,12 +6,13 @@ import mapWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 // MapLibre does its heavy lifting in a web worker; tell it where the bundled worker file is.
 setWorkerUrl(mapWorkerUrl);
 import type { AccessAnswer, Site } from '../../shared/types';
+import type { Spot } from '../../shared/spots';
 import { ACCESS_CAVEATS, NOT_PUBLIC_MESSAGE, NOT_PUBLIC_OR_WATER_MESSAGE, TIER_ZOOM } from '../../shared/access';
 import { FC_PROHIBITED, FC_RESTRICTED } from '../../shared/camping';
 import { describeTrack, OVERLAY_ZOOM, type OverlayKind, type TrackProps } from '../../shared/doclayers';
 import { tileFor } from '../../shared/geo';
 import { LINZ_API_KEY } from '../config';
-import { load, save } from '../lib/store';
+import { load, save, SHARED_SPOT_ID } from '../lib/store';
 
 /* ======================================================================
    Map on MapLibre: rotates (two fingers, compass resets north), tilts into
@@ -174,6 +175,19 @@ function isDark(): boolean {
   return window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false;
 }
 
+/** A marked spot: a flag on a post, so it reads differently from DOC's pins. */
+function spotElement(spot: Spot, shared: boolean): HTMLButtonElement {
+  const el = document.createElement('button');
+  el.type = 'button';
+  el.className = 'spot-pin' + (shared ? ' shared' : '');
+  el.setAttribute('aria-label', `${shared ? 'Shared spot' : 'Your spot'}: ${spot.name || 'unnamed'}`);
+  el.innerHTML = '<svg viewBox="0 0 30 40" width="30" height="40" aria-hidden="true"><path d="M7 38V4" stroke="#fffdf5" stroke-width="5" stroke-linecap="round"/><path d="M7 38V4" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><path d="M8 4h19l-5 7 5 7H8z" fill="currentColor" stroke="#fffdf5" stroke-width="1.8" stroke-linejoin="round"/></svg>';
+  return el;
+}
+
+/** Hold a finger still this long to mark a spot. */
+const LONG_PRESS_MS = 550;
+
 function tapPinElement(): HTMLElement {
   const el = document.createElement('div');
   el.className = 'tap-pin';
@@ -195,12 +209,21 @@ interface Props {
   visible: boolean;
   /** card shown for the selected pin */
   card: ReactNode;
+  /** saved spots, plus one opened from a link */
+  spots: Spot[];
+  selectedSpotId: string | null;
+  spotFocus: { id: string; n: number } | null;
+  onSelectSpot: (id: string | null) => void;
+  /** press and hold (or right-click) on the map, or "Mark this spot" on a tapped spot */
+  onMarkAt: (lat: number, lon: number) => void;
+  /** extra buttons for the tool column */
+  tools?: ReactNode;
 }
 
 type Overlay = 'access' | 'hunting' | 'tracks' | 'fishing';
 interface SavedView { lat: number; lon: number; z: number; b?: number; p?: number }
 
-export function MapView({ sites, closedIds, selectedId, focus, origin, onSelect, visible, card }: Props) {
+export function MapView({ sites, closedIds, selectedId, focus, origin, onSelect, visible, card, spots, selectedSpotId, spotFocus, onSelectSpot, onMarkAt, tools }: Props) {
   const el = useRef<HTMLDivElement>(null);
   const map = useRef<MLMap | null>(null);
   const [ready, setReady] = useState(false);
@@ -226,6 +249,13 @@ export function MapView({ sites, closedIds, selectedId, focus, origin, onSelect,
   const fishLoaded = useRef(false);
   const onSelectRef = useRef(onSelect);
   onSelectRef.current = onSelect;
+  const onSelectSpotRef = useRef(onSelectSpot);
+  onSelectSpotRef.current = onSelectSpot;
+  const onMarkAtRef = useRef(onMarkAt);
+  onMarkAtRef.current = onMarkAt;
+  const spotMarkers = useRef(new Map<string, Marker>());
+  /** set by a long press, so the tap that ends it doesn't also count as a tap */
+  const pressedAt = useRef(0);
   const onRef = useRef(on);
   onRef.current = on;
   const landTap = useRef<(lat: number, lng: number) => void>(() => {});
@@ -311,8 +341,47 @@ export function MapView({ sites, closedIds, selectedId, focus, origin, onSelect,
     m.on('moveend', updateClusters);
     m.on('sourcedata', (e) => { if (e.sourceId === 'sites' && e.isSourceLoaded) updateClusters(); });
 
+    // Press and hold to mark a spot. MapLibre has no long-press event, so time a still finger.
+    let pressTimer: ReturnType<typeof setTimeout> | undefined;
+    let pressStart: { x: number; y: number } | null = null;
+    const cancelPress = () => { clearTimeout(pressTimer); pressStart = null; };
+    m.on('touchstart', (e) => {
+      cancelPress();
+      if (e.originalEvent.touches.length !== 1) return;
+      pressStart = { x: e.point.x, y: e.point.y };
+      const at = e.lngLat;
+      pressTimer = setTimeout(() => {
+        pressStart = null;
+        if (Date.now() - pressedAt.current < 1000) return; // already marked by the contextmenu below
+        pressedAt.current = Date.now();
+        navigator.vibrate?.(15);
+        setNote(null);
+        clearTapPin();
+        onMarkAtRef.current(at.lat, at.lng);
+      }, LONG_PRESS_MS);
+    });
+    m.on('touchmove', (e) => {
+      if (pressStart && Math.hypot(e.point.x - pressStart.x, e.point.y - pressStart.y) > 10) cancelPress();
+    });
+    m.on('touchend', cancelPress);
+    m.on('touchcancel', cancelPress);
+    m.on('dragstart', cancelPress);
+    m.on('zoomstart', cancelPress);
+    // Right-click does the same on a computer.
+    m.on('contextmenu', (e) => {
+      // Phones send this for a long press as well, before or after our own timer: only mark once.
+      if (Date.now() - pressedAt.current < 1000) return;
+      cancelPress();
+      pressedAt.current = Date.now();
+      setNote(null);
+      clearTapPin();
+      onMarkAtRef.current(e.lngLat.lat, e.lngLat.lng);
+    });
+
     // Every tap comes here: nearest pin, then a track, then the land answer.
     m.on('click', (e: MapMouseEvent) => {
+      if (Date.now() - pressedAt.current < 700) return;
+      onSelectSpotRef.current(null);
       const pt = e.point;
       const pins = m.queryRenderedFeatures([[pt.x - TAP_RADIUS, pt.y - TAP_RADIUS], [pt.x + TAP_RADIUS, pt.y + TAP_RADIUS]], { layers: ['pins', 'pins-selected'] });
       let best: { id: string; d: number } | null = null;
@@ -354,7 +423,7 @@ export function MapView({ sites, closedIds, selectedId, focus, origin, onSelect,
     ro.observe(el.current);
     map.current = m;
     if (import.meta.env.DEV) Object.assign(window, { __map: m }); // for test scripts
-    return () => { ro.disconnect(); m.remove(); map.current = null; setReady(false); };
+    return () => { cancelPress(); ro.disconnect(); m.remove(); map.current = null; setReady(false); spotMarkers.current.clear(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -411,6 +480,37 @@ export function MapView({ sites, closedIds, selectedId, focus, origin, onSelect,
     (m.getSource('sites') as GeoJSONSource).setData(fc);
   }, [sites, closedIds, selectedId, ready]);
 
+  /* ---------- marked spots: few enough to be plain HTML markers ---------- */
+  useEffect(() => {
+    const m = map.current;
+    if (!m || !ready) return;
+    const keep = new Set<string>();
+    for (const sp of spots) {
+      const shared = sp.id === SHARED_SPOT_ID;
+      const key = `${sp.id}|${sp.lat}|${sp.lon}|${sp.name}|${shared}`;
+      keep.add(key);
+      let mk = spotMarkers.current.get(key);
+      if (!mk) {
+        const elm = spotElement(sp, shared);
+        elm.addEventListener('click', (ev) => { ev.stopPropagation(); setNote(null); clearTapPin(); onSelectRef.current(null); onSelectSpotRef.current(sp.id); });
+        mk = new Marker({ element: elm, anchor: 'bottom-left', offset: [-7, 0] }).setLngLat([sp.lon, sp.lat]).addTo(m);
+        spotMarkers.current.set(key, mk);
+      }
+      mk.getElement().classList.toggle('sel', sp.id === selectedSpotId);
+    }
+    for (const [key, mk] of spotMarkers.current) if (!keep.has(key)) { mk.remove(); spotMarkers.current.delete(key); }
+  }, [spots, selectedSpotId, ready]);
+
+  /* ---------- centre on a spot (picked from the list, just marked, or opened from a link) ---------- */
+  useEffect(() => {
+    const m = map.current;
+    const sp = spotFocus && spots.find((x) => x.id === spotFocus.id);
+    if (!m || !ready || !sp || !visible) return;
+    m.resize();
+    m.easeTo({ center: [sp.lon, sp.lat], zoom: Math.max(m.getZoom(), 13), duration: 600 });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [spotFocus, ready, visible]);
+
   /* ---------- shown again after the list ---------- */
   useEffect(() => {
     const m = map.current;
@@ -441,7 +541,7 @@ export function MapView({ sites, closedIds, selectedId, focus, origin, onSelect,
     dot.className = 'you-dot';
     youMarker.current = new Marker({ element: dot }).setLngLat([origin.lon, origin.lat]).addTo(m);
     const key = originKey(origin)!;
-    if (!visible || framed.current === key || !sites.length || focus) return;
+    if (!visible || framed.current === key || !sites.length || focus || spotFocus) return;
     framed.current = key;
     const near = [...sites]
       .map((s) => ({ s, d: (s.lat - origin.lat) ** 2 + ((s.lon - origin.lon) * Math.cos((origin.lat * Math.PI) / 180)) ** 2 }))
@@ -589,6 +689,7 @@ export function MapView({ sites, closedIds, selectedId, focus, origin, onSelect,
       <div ref={el} className="map" role="application" aria-label="Map of campsites and huts" />
 
       <div className="map-tools">
+        {tools}
         <button className={'map-icon' + (activeCount ? ' active' : '')} onClick={() => setPanel((v) => !v)} aria-expanded={panel} aria-label="Map layers">
           <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 3 2 8l10 5 10-5-10-5zm-7.6 8.8L2 13l10 5 10-5-2.4-1.2L12 15.6 4.4 11.8zm0 4.9L2 18l10 5 10-5-2.4-1.3L12 20.5l-7.6-3.8z" fill="currentColor" /></svg>
           {activeCount > 0 && <span className="badge">{activeCount}</span>}
@@ -660,6 +761,15 @@ export function MapView({ sites, closedIds, selectedId, focus, origin, onSelect,
             </div>
           ))}
           {note.caution && <div className="muted" style={{ marginTop: 4 }}>{note.caution}</div>}
+          {tapPin.current && (
+            <button className="btn quiet note-mark" onClick={() => {
+              const p = tapPin.current?.getLngLat();
+              if (!p) return;
+              setNote(null);
+              clearTapPin();
+              onMarkAtRef.current(p.lat, p.lng);
+            }}>Mark this spot</button>
+          )}
         </div>
       )}
     </div>

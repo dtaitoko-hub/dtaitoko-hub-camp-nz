@@ -16,7 +16,14 @@ function devApi(): Plugin {
         const name = req.url.split('?')[0].slice('/api/'.length).replace(/[^a-z-]/g, '');
         try {
           const mod = await ssrLoad(`/api/${name}.ts`);
-          const response: Response = await mod.GET(new Request(`http://localhost${req.url}`));
+          const method = (req.method ?? 'GET').toUpperCase();
+          if (typeof mod[method] !== 'function') { res.statusCode = 405; res.end(); return; }
+          const chunks: Buffer[] = [];
+          if (method !== 'GET' && method !== 'HEAD') for await (const c of req) chunks.push(c as Buffer);
+          const body = chunks.length ? Buffer.concat(chunks) : undefined;
+          const headers = new Headers();
+          for (const [k, v] of Object.entries(req.headers)) if (typeof v === 'string') headers.set(k, v);
+          const response: Response = await mod[method](new Request(`http://localhost${req.url}`, { method, headers, body }));
           res.statusCode = response.status;
           response.headers.forEach((v, k) => res.setHeader(k, v));
           res.end(Buffer.from(await response.arrayBuffer()));

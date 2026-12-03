@@ -110,6 +110,7 @@ export function SitePage({ id }: { id: string }) {
           ? <a className="btn btn-link" href={site.docUrl} target="_blank" rel="noreferrer">{site.kind === 'freedom' ? 'Council page' : 'DOC page'}</a>
           : <a className="btn btn-link" href={`https://www.doc.govt.nz/search-results/?keywords=${encodeURIComponent(site.name)}`} target="_blank" rel="noreferrer">Find on DOC</a>}
         {site.bookable && <a className="btn btn-link" style={{ gridColumn: '1 / -1' }} href={LINKS.docBookings} target="_blank" rel="noreferrer">Book with DOC</a>}
+        <Link className="btn btn-link" style={{ gridColumn: '1 / -1' }} href={`/heading?site=${encodeURIComponent(site.id)}`}>Heading here? Tell someone</Link>
       </div>
       {site.kind === 'hut' || site.access.every((a) => a !== 'Car' && a !== 'Campervan' && a !== 'Caravan') ? (
         <p className="muted" style={{ fontSize: 14.5 }}>Directions go to the spot itself. Most huts and backcountry sites are a walk, boat or bike ride from the nearest road: check the DOC page for the route.</p>
