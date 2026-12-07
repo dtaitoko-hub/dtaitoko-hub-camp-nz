@@ -1,0 +1,97 @@
+/* Wind map, sun path and solar panel help. Kept apart from styles.css; uses the same tokens and lettering. */
+
+/* ---------- bars across the top of the map ---------- */
+.map-bars {
+  position: absolute; z-index: 1000; top: 15px; left: 15px; right: 68px; max-width: 420px;
+  display: flex; flex-direction: column; gap: 6px; pointer-events: none;
+  max-height: calc(100% - 30px); overflow-y: auto; overscroll-behavior: contain;
+}
+.map-bar {
+  pointer-events: auto; background: var(--paper); color: var(--ink); border: 1px solid var(--ink);
+  box-shadow: 3px 3px 0 var(--rule); padding: 5px 7px 4px; font-size: 13.5px; line-height: 1.25;
+}
+.wb-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.map-bar .seg { display: flex; border: 1px solid var(--ink); flex: none; }
+.map-bar .seg button, .wb-btn, .date-step button {
+  min-height: 34px; min-width: 38px; padding: 2px 8px; border: 0; background: var(--paper); color: var(--ink); cursor: pointer;
+  font-family: var(--font-map); font-weight: 700; font-size: 13.5px; letter-spacing: 0.06em; text-transform: uppercase;
+}
+.map-bar .seg button[aria-pressed='true'], .wb-btn[aria-pressed='true'] { background: var(--ink); color: var(--paper); }
+.wb-btn { border: 1px solid var(--ink); display: inline-flex; align-items: center; justify-content: center; flex: none; }
+.wb-btn:disabled { opacity: 0.5; }
+.wb-btn.text { margin-left: auto; }
+.wb-time { margin-left: auto; font-family: var(--font-map); font-weight: 700; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wb-slider { display: block; position: relative; padding-bottom: 13px; margin-top: 2px; }
+.wb-slider input { width: 100%; margin: 4px 0 0; accent-color: var(--ink); height: 26px; }
+.wb-days { position: absolute; left: 0; right: 0; bottom: 0; height: 13px; font-family: var(--font-map); font-size: 11.5px; color: var(--ink-2); pointer-events: none; }
+.wb-days span { position: absolute; top: 0; border-left: 1px solid var(--rule); padding-left: 2px; white-space: nowrap; line-height: 13px; }
+.wb-days span:last-child { transform: translateX(-100%); border-left: 0; border-right: 1px solid var(--rule); padding: 0 2px 0 0; }
+.wb-legend-row { align-items: flex-start; }
+.wb-legend { flex: 1; min-width: 0; padding-right: 12px; }
+.wb-ramp { height: 9px; border: 1px solid color-mix(in srgb, var(--ink) 40%, transparent); }
+.wb-ticks { position: relative; height: 13px; font-family: var(--font-map); font-size: 11.5px; }
+.wb-ticks span { position: absolute; top: 0; transform: translateX(-50%); white-space: nowrap; }
+.wb-ticks span:first-child { transform: none; }
+.wb-ticks span:last-child { transform: translateX(-80%); }
+.wb-check { display: inline-flex; align-items: center; gap: 4px; min-height: 30px; font-family: var(--font-map); font-weight: 700; font-size: 13px; letter-spacing: 0.06em; text-transform: uppercase; cursor: pointer; flex: none; }
+.wb-check input { width: 18px; height: 18px; margin: 0; accent-color: var(--ink); }
+.wb-status { margin: 2px 0 0; font-size: 13px; }
+.wb-old { color: var(--caution); }
+.linkish { background: none; border: 0; padding: 0 2px; min-height: 28px; color: inherit; text-decoration: underline; font: inherit; font-weight: 700; cursor: pointer; }
+
+/* ---------- sun bar ---------- */
+.sun-bar .sb-line { margin: 4px 0 0; display: flex; flex-wrap: wrap; gap: 0 12px; }
+.sun-bar .sb-line.muted { font-size: 12.5px; }
+.sun-bar .sun-facts { margin-top: 6px; border-top: 1px solid var(--rule); padding-top: 4px; }
+
+.date-step { display: inline-flex; align-items: stretch; border: 1px solid var(--ink); }
+.date-step label { position: relative; display: flex; align-items: center; justify-content: center; min-width: 96px; padding: 0 6px; border-left: 1px solid var(--rule); border-right: 1px solid var(--rule); cursor: pointer; }
+.date-text { font-family: var(--font-map); font-weight: 700; font-size: 14px; letter-spacing: 0.04em; white-space: nowrap; }
+/* the real date input sits invisibly over the label, so a tap opens the phone's date picker */
+.date-step input[type='date'] { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; border: 0; padding: 0; }
+.date-step button { font-size: 20px; line-height: 1; padding: 0 10px; }
+
+/* ---------- sun compass ---------- */
+.sun-marker { width: 240px; height: 240px; pointer-events: none; }
+.sun-compass { display: block; width: 100%; height: auto; overflow: visible; font-family: var(--font-map); }
+.sc-disc { fill: color-mix(in srgb, var(--paper) 35%, transparent); stroke: var(--ink); stroke-width: 1.5; }
+.sun-compass:not(.on-map) .sc-disc { fill: var(--paper-2); }
+.sc-ring { fill: none; stroke: var(--ink); stroke-width: 0.7; stroke-dasharray: 2 3; opacity: 0.55; }
+.sc-card { font-size: 15px; font-weight: 700; fill: var(--ink); paint-order: stroke; stroke: var(--paper); stroke-width: 3px; }
+.sc-card.north { fill: #c0262d; }
+.sc-ray { stroke: #e8590c; stroke-width: 1.6; stroke-dasharray: 4 3; }
+.sc-path-halo { fill: none; stroke: var(--paper); stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; opacity: 0.9; }
+.sc-path { fill: none; stroke: #e8590c; stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round; }
+.sc-hour { fill: var(--paper); stroke: #b3400a; stroke-width: 1.3; }
+.sc-hour-label { font-size: 11.5px; font-weight: 700; fill: var(--ink); paint-order: stroke; stroke: var(--paper); stroke-width: 3px; }
+.sc-rise { font-size: 12px; font-weight: 700; fill: #b3400a; paint-order: stroke; stroke: var(--paper); stroke-width: 3px; }
+.sc-sun { fill: #ffc21a; stroke: #1f1e1a; stroke-width: 1.5; }
+.sc-centre { fill: var(--ink); }
+
+/* ---------- site page: sun and wind sections ---------- */
+.site-sun .date-step { margin: 2px 0 8px; }
+.sun-layout { display: grid; gap: 10px; }
+.sun-layout .sun-compass { max-width: 300px; margin: 0 auto; }
+@media (min-width: 640px) { .sun-layout { grid-template-columns: 280px 1fr; align-items: start; } }
+.sun-facts p { margin: 6px 0; }
+.sun-facts .dl { grid-template-columns: max-content 1fr; }
+.sun-facts.compact { font-size: 13px; }
+.sun-facts.compact .dl { gap: 2px 8px; }
+.sun-facts.compact .dl dt { font-size: 11px; }
+.sun-facts .charge select { font: inherit; min-height: 32px; border: 1px solid var(--ink); background: var(--paper); color: var(--ink); padding: 0 4px; }
+.sun-sub { font-size: 17px; margin: 10px 0 2px; }
+.small { font-size: 13.5px; }
+
+.wind-grid-table { display: grid; gap: 2px; margin: 4px 0 6px; font-variant-numeric: tabular-nums; }
+.wgt-row { display: grid; grid-template-columns: 42px repeat(8, minmax(0, 1fr)); gap: 2px; }
+.wgt-head span { font-family: var(--font-map); font-weight: 700; font-size: 12px; text-align: center; color: var(--ink-2); }
+.wgt-day { font-family: var(--font-map); font-weight: 700; font-size: 13px; align-self: center; text-align: left !important; }
+.wgt-cell { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 46px; padding: 2px 0; line-height: 1.05; border-radius: 2px; }
+.wgt-cell b { font-size: 15px; }
+.wgt-cell small { font-size: 11px; opacity: 0.9; }
+.wgt-cell svg { margin-bottom: 1px; }
+.wgt-cell.empty { color: var(--ink-2); background: var(--paper-2); }
+.wind-worst { margin: 4px 0; }
+.wb-status:empty { display: none; }
+.wb-side { display: flex; flex-direction: column; align-items: flex-end; flex: none; }
+.wb-credit { font-family: var(--font-map); font-size: 10.5px; line-height: 1; color: var(--ink-2); text-decoration: none; margin-top: -2px; }

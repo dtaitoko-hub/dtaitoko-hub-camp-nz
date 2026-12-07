@@ -76,6 +76,7 @@ export default defineConfig(({ mode }) => {
             { urlPattern: /\/api\/sites$/, handler: 'StaleWhileRevalidate', options: { cacheName: 'sites', expiration: { maxEntries: 2 } } },
             { urlPattern: /\/api\/alerts$/, handler: 'NetworkFirst', options: { cacheName: 'alerts', networkTimeoutSeconds: 4, expiration: { maxEntries: 2 } } },
             { urlPattern: /\/api\/weather\?/, handler: 'NetworkFirst', options: { cacheName: 'weather', networkTimeoutSeconds: 6, expiration: { maxEntries: 60, maxAgeSeconds: 3 * 24 * 3600 } } },
+            { urlPattern: /\/api\/wind-grid\?/, handler: 'NetworkFirst', options: { cacheName: 'wind', networkTimeoutSeconds: 6, expiration: { maxEntries: 10, maxAgeSeconds: 3 * 24 * 3600 } } },
             { urlPattern: /\/api\/access-tile\?/, handler: 'StaleWhileRevalidate', options: { cacheName: 'access-tiles', expiration: { maxEntries: 400, maxAgeSeconds: month } } },
             { urlPattern: /\/api\/access\?/, handler: 'NetworkFirst', options: { cacheName: 'access', networkTimeoutSeconds: 6, expiration: { maxEntries: 200, maxAgeSeconds: month } } },
             // The map engine fetches tiles with CORS, so only readable (200) tiles are kept; opaque ones would fail.

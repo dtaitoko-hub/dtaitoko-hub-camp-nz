@@ -4,7 +4,7 @@ import type { WeatherDay } from './types.js';
 export interface MetTimestep {
   time: string;
   data: {
-    instant: { details: { air_temperature?: number; wind_speed?: number; wind_from_direction?: number; wind_speed_of_gust?: number } };
+    instant: { details: { air_temperature?: number; wind_speed?: number; wind_from_direction?: number; wind_speed_of_gust?: number; cloud_area_fraction?: number } };
     next_1_hours?: { summary?: { symbol_code?: string }; details?: { precipitation_amount?: number } };
     next_6_hours?: {
       summary?: { symbol_code?: string };
@@ -84,6 +84,26 @@ export function summariseDays(series: MetTimestep[], days: number, now = new Dat
       symbol,
     };
   });
+}
+
+/**
+ * Cloud cover (whole %) for each NZ hour of a day, from MET Norway's instant values. Hourly steps cover
+ * their hour; once the forecast steps out to 6 hours, each value covers the hours up to the next one.
+ */
+export function cloudByHour(series: MetTimestep[], date: string): (number | null)[] {
+  const out: (number | null)[] = Array(24).fill(null);
+  for (let i = 0; i < series.length; i++) {
+    const cloud = series[i].data.instant.details.cloud_area_fraction;
+    if (cloud == null) continue;
+    const t = new Date(series[i].time).getTime();
+    const next = i + 1 < series.length ? new Date(series[i + 1].time).getTime() : t + 3600e3;
+    const until = Math.min(next, t + 6 * 3600e3);
+    for (let ms = t; ms < until; ms += 3600e3) {
+      const at = nzDateHour(new Date(ms));
+      if (at.date === date) out[at.hour] = Math.round(cloud);
+    }
+  }
+  return out;
 }
 
 /** Plain words for MET Norway symbol codes ("partlycloudy_day" -> "Partly cloudy"). */
