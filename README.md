@@ -15,7 +15,7 @@ npm run preview    # production build with offline support, on http://localhost:
 ## How it fits together
 
 - `src/`: React + Vite + TypeScript app. Map on top (Leaflet), list below, site pages, info pages.
-- `api/`: Vercel functions. Each fetches from the official source, tidies the data and sets edge caching, so the phone makes few, small requests.
+- `api/`: Vercel functions, run in Sydney (`syd1` in `vercel.json`) to be close to NZ users and the Redis store. Each fetches from the official source, tidies the data and sets edge caching, so the phone makes few, small requests.
   - `/api/sites`: all DOC campsites and huts (about 1,280), cached for a day. About 66 KB with brotli.
   - `/api/alerts`: DOC alerts and closures, cached for an hour. Needs `DOC_API_KEY`.
   - `/api/weather?lat&lon`: 7-day MET Norway summary with sunrise, sunset and hourly cloud (for the solar estimate), cached for 30 minutes.
