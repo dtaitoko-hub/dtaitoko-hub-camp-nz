@@ -22,7 +22,9 @@ npm run preview    # production build with offline support, on http://localhost:
   - `/api/wind-grid?area`: 72 hours of hourly wind, gusts and direction on a grid for one area, from Open-Meteo, cached at the edge for 6 hours. Drives the wind map and the wind table on site pages.
   - `/api/access?lat&lon`: what kind of public access land a point is on.
   - `/api/access-tile?tier&z&x&y`: public access shapes for one map tile, cached for a week.
+  - `/api/live`: live location ("where the truck is now"). Keeps only the latest position of each live share, deleted when sharing stops or runs out (2 hours to 3 days). Needs a Redis store (see Settings); without one the app says live sharing isn't switched on. Local development keeps live shares in memory.
 - `shared/`: data normalisation, filters, distance and weather code used by both, with tests.
+- Spots and trip notes: marked spots stay on the phone (`localStorage`). Shared spot (`/spot?…`) and "heading to" (`/going?…`) links carry everything in the address; no server involved.
 - Offline: a service worker keeps the app, the site list, viewed weather, wind grids, access tiles and map tiles.
 
 ### Wind map and sun path
@@ -47,6 +49,7 @@ See `docs/data-sources.md` for what each source provides, its licence and its li
 |---|---|---|
 | `DOC_API_KEY` | server | DOC API v2 key, for alerts and closures. Without it the app says alerts aren't connected and links to DOC. |
 | `WEATHER_USER_AGENT` | server | MET Norway asks for an app name and contact, e.g. `CampNZ/1.0 (+https://camping.canvasland.co.nz; contact@…)`. |
+| `KV_REST_API_URL`, `KV_REST_API_TOKEN` | server | Redis store for live location. In Vercel: Storage, Create Database, Upstash Redis (free tier is plenty), connect it to this project and Vercel sets both. `UPSTASH_REDIS_REST_URL` / `_TOKEN` also work. Without them live sharing is switched off. |
 | `OPEN_METEO_API_KEY` | server | Optional. Open-Meteo paid plan key for the wind map. Without it the free endpoint is used (non-commercial terms). |
 | `WIND_GRID_FIXTURE` | server, local only | Set to `1` to serve a made-up wind grid when Open-Meteo can't be reached (development and screenshots). Never set it on Vercel. |
 | `VITE_LINZ_API_KEY` | browser | LINZ Basemaps key (public by design). Without it the map falls back to OpenStreetMap, which is for development only. |

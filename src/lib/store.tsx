@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { hydrateSite } from '../../shared/normalise';
 import { EMPTY_FILTERS, type FilterState } from '../../shared/filters';
 import type { Alert, AlertsResponse, Site } from '../../shared/types';
+import { newSpotId, type Spot } from '../../shared/spots';
 
 /* ---------- small storage helpers (storage can be blocked; the app must still work) ---------- */
 export function load<T>(key: string, fallback: T): T {
@@ -44,7 +45,21 @@ interface AppState {
   /** home screen shows the list or the map */
   view: 'list' | 'map';
   setView: (v: 'list' | 'map') => void;
+  /** spots marked on this phone, newest first */
+  spots: Spot[];
+  addSpot: (s: Omit<Spot, 'id'>) => Spot;
+  updateSpot: (id: string, patch: Partial<Omit<Spot, 'id'>>) => void;
+  removeSpot: (id: string) => void;
+  /** a spot opened from someone else's link, shown on the map until saved or closed */
+  sharedSpot: Spot | null;
+  setSharedSpot: (s: Spot | null) => void;
+  /** the spot whose card is open on the map; n changes each time so the map re-centres */
+  spotFocus: { id: string; n: number } | null;
+  focusSpot: (id: string | null) => void;
 }
+
+/** id used for a spot from a link that hasn't been saved */
+export const SHARED_SPOT_ID = 'shared';
 
 const Ctx = createContext<AppState | null>(null);
 
@@ -66,6 +81,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [shown, setShown] = useState(20);
   const [view, setView] = useState<'list' | 'map'>('map');
+  const [spots, setSpots] = useState<Spot[]>(() => load<Spot[]>('spots', []));
+  const [sharedSpot, setSharedSpot] = useState<Spot | null>(null);
+  const [spotFocus, setSpotFocus] = useState<{ id: string; n: number } | null>(null);
 
   useEffect(() => {
     let stop = false;
@@ -124,9 +142,37 @@ export function AppProvider({ children }: { children: ReactNode }) {
     save('origin', o);
   }, []);
 
+  // Spots are saved straight away: marking has to work with no signal and survive the app being closed.
+  const changeSpots = useCallback((f: (s: Spot[]) => Spot[]) => {
+    setSpots((old) => {
+      const next = f(old);
+      save('spots', next);
+      return next;
+    });
+  }, []);
+  const addSpot = useCallback((s: Omit<Spot, 'id'>) => {
+    const spot: Spot = { ...s, id: newSpotId() };
+    changeSpots((old) => [spot, ...old]);
+    return spot;
+  }, [changeSpots]);
+  const updateSpot = useCallback((id: string, patch: Partial<Omit<Spot, 'id'>>) => {
+    changeSpots((old) => old.map((s) => (s.id === id ? { ...s, ...patch } : s)));
+  }, [changeSpots]);
+  const removeSpot = useCallback((id: string) => {
+    changeSpots((old) => old.filter((s) => s.id !== id));
+    setSpotFocus((f) => (f?.id === id ? null : f));
+  }, [changeSpots]);
+  const focusSpot = useCallback((id: string | null) => {
+    setSpotFocus(id ? { id, n: Date.now() } : null);
+    if (id) setSelectedId(null);
+  }, []);
+
   const value = useMemo<AppState>(
-    () => ({ sites, sitesError, fetched, alerts, alertsAvailable, origin, gps, useGps, setPlace, filters, setFilters, selectedId, setSelectedId, shown, setShown, view, setView }),
-    [sites, sitesError, fetched, alerts, alertsAvailable, origin, gps, useGps, setPlace, filters, selectedId, shown, view],
+    () => ({
+      sites, sitesError, fetched, alerts, alertsAvailable, origin, gps, useGps, setPlace, filters, setFilters, selectedId, setSelectedId, shown, setShown, view, setView,
+      spots, addSpot, updateSpot, removeSpot, sharedSpot, setSharedSpot, spotFocus, focusSpot,
+    }),
+    [sites, sitesError, fetched, alerts, alertsAvailable, origin, gps, useGps, setPlace, filters, selectedId, shown, view, spots, addSpot, updateSpot, removeSpot, sharedSpot, spotFocus, focusSpot],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
