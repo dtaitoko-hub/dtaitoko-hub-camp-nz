@@ -95,6 +95,8 @@ export interface WeatherDay {
   symbol: string | null;
   sunrise: string | null;
   sunset: string | null;
+  /** cloud cover %, one per NZ hour (0 to 23); missing from answers cached before it was added */
+  cloud?: (number | null)[];
 }
 
 export interface WeatherResponse {
