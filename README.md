@@ -19,7 +19,7 @@ npm run preview    # production build with offline support, on http://localhost:
   - `/api/sites`: all DOC campsites and huts (about 1,280), cached for a day. About 66 KB with brotli.
   - `/api/alerts`: DOC alerts and closures, cached for an hour. Needs `DOC_API_KEY`.
   - `/api/weather?lat&lon`: 7-day MET Norway summary with sunrise, sunset and hourly cloud (for the solar estimate), cached for 30 minutes.
-  - `/api/wind-grid?area`: 72 hours of hourly wind, gusts and direction on a grid for one area, from Open-Meteo, cached at the edge for 6 hours. Drives the wind map and the wind table on site pages.
+  - `/api/wind-grid?area`: 72 hours of hourly wind, gusts, direction, temperature, rain and cloud on a grid for one area, from Open-Meteo, cached at the edge for 6 hours. Drives the wind map and the wind table on site pages.
   - `/api/access?lat&lon`: what kind of public access land a point is on.
   - `/api/access-tile?tier&z&x&y`: public access shapes for one map tile, cached for a week.
   - `/api/live`: live location ("where the truck is now"). Keeps only the latest position of each live share, deleted when sharing stops or runs out (2 hours to 3 days). Needs a Redis store (see Settings); without one the app says live sharing isn't switched on. Local development keeps live shares in memory.
@@ -33,6 +33,11 @@ npm run preview    # production build with offline support, on http://localhost:
 - **Wind areas**: a coarse whole-country grid (drawn underneath, and on its own when zoomed out) plus six regional grids that overlap: Northland and Auckland; Waikato, Bay of Plenty, Taupō and Tongariro; Taranaki, Hawke’s Bay and Wellington; Nelson, Marlborough, Kaikōura and Buller; Canterbury, West Coast and Aoraki; Otago, Southland, Fiordland and Rakiura. Points are 0.3° to 0.4° apart (about 30 to 40 km), using Open-Meteo’s land cells corrected to each point’s height.
 - **Open-Meteo request budget**: each grid point counts as one Open-Meteo call. One refresh of all seven areas is 807 calls. Each area is cached at the edge for 6 hours (served stale while it refreshes), so it is fetched at most 4 times a day per Vercel cache region: at most about 3,200 calls a day if every area is viewed in every 6-hour window, against the free tier’s 10,000 a day, 5,000 an hour and 600 a minute. Site pages reuse the same grids, so they add nothing. If all seven areas expired and were asked for in the same minute it would exceed 600 for that minute; in practice they refresh one by one. The free tier is for non-commercial use: set `OPEN_METEO_API_KEY` to use a paid plan.
 - **Sun path** (Layers, Sun path): a sun-path compass lying flat on the map at the picked site, your location or the map centre, for any day: where the sun rises and sets, the hours, the sun now, and solar panel advice. Site pages have the same in “Sun and solar”. Maths in `shared/sun.ts` (NOAA solar position, a simple clear-sky model, and MET Norway’s hourly cloud for the expected charge).
+
+### Where to go and awning parking
+
+- **Where to go** (`/where`, the Where tab): pick a day in the next three, how far, what you're after (facilities from DOC; beach, lake, river, walks and fishing read from DOC's descriptions) and the weather you want (dry, sunny, light wind, warm). Sites are ranked on 8 am to 8 pm weather from the same Open-Meteo grids as the wind map (no extra calls: the extra fields ride on the same requests). Code: `shared/wheretogo.ts`, `src/pages/WherePage.tsx`.
+- **Awning parking** (each result, and drive-in site pages): which way the awning should open. For shade the van goes between you and the 3 pm sun; on a cool day (under 18°) it opens north for sun; stronger afternoon wind on the open side turns it away. No fixed wind-in speed (it depends on the awning): it says when gusts reach 40 km/h and to wind it in if it's flapping loudly and not comfy. Code: `awningAdvice` in `shared/wheretogo.ts`, `src/components/Awning.tsx`.
 
 See `docs/data-sources.md` for what each source provides, its licence and its limits, and `docs/freedom-camping-research.md` for council freedom camping data and other layers.
 

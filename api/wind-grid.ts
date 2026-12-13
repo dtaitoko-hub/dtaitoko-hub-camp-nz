@@ -1,4 +1,4 @@
-// GET /api/wind-grid?area=: 72 hours of hourly wind, gust and direction on a grid of points for one map area,
+// GET /api/wind-grid?area=: 72 hours of hourly wind, gust, direction, temperature, rain and cloud on a grid of points for one map area,
 // from Open-Meteo. Ported from Tight Lines. Each grid point counts as one Open-Meteo call, so the answer
 // is cached at the edge for 6 hours (and served stale while it refreshes) to stay well inside the free tier.
 // Areas and their point counts are in shared/wind-grid.ts; the request budget is in README.md.
@@ -24,7 +24,7 @@ async function loadGrid(shape: GridShape, apiKey: string | undefined): Promise<W
     const url = new URL(apiKey ? COMMERCIAL_API_ROOT : FREE_API_ROOT);
     url.searchParams.set('latitude', batch.map((p) => p.lat.toFixed(2)).join(','));
     url.searchParams.set('longitude', batch.map((p) => p.lon.toFixed(2)).join(','));
-    url.searchParams.set('hourly', 'wind_speed_10m,wind_gusts_10m,wind_direction_10m');
+    url.searchParams.set('hourly', 'wind_speed_10m,wind_gusts_10m,wind_direction_10m,temperature_2m,precipitation,cloud_cover');
     url.searchParams.set('forecast_hours', String(WIND_HOURS));
     url.searchParams.set('wind_speed_unit', 'kmh');
     url.searchParams.set('timezone', 'GMT');

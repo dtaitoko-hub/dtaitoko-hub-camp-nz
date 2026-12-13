@@ -74,3 +74,28 @@ export function currentHourIndex(grid: WindGrid | null, now = Date.now()): numbe
   grid.times.forEach((t, i) => { if (Math.abs(Date.parse(t) - now) < Math.abs(Date.parse(grid.times[best]) - now)) best = i; });
   return best;
 }
+
+/** Several areas' grids at once, for ranking sites across regions. Grids already loaded show straight away. */
+export function useWindGrids(areas: string[]): { grids: Record<string, WindGrid | null>; loading: boolean; failed: boolean } {
+  const key = [...new Set(areas)].sort().join(',');
+  const stored = (a: string) => memory.get(a)?.grid ?? (isWindGrid(load(STORE_KEY(a), null)) ? load<WindGrid | null>(STORE_KEY(a), null) : null);
+  const [grids, setGrids] = useState<Record<string, WindGrid | null>>({});
+  const [loading, setLoading] = useState(false);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    const list = key ? key.split(',') : [];
+    let stop = false;
+    setGrids(Object.fromEntries(list.map((a) => [a, stored(a)])));
+    setFailed(false);
+    const stale = list.filter((a) => { const m = memory.get(a); return !m || Date.now() - m.at >= REFRESH_MS; });
+    if (!stale.length) { setLoading(false); return; }
+    setLoading(true);
+    Promise.allSettled(stale.map((a) => fetchGrid(a).then((g) => { if (!stop) setGrids((prev) => ({ ...prev, [a]: g })); })))
+      .then((r) => { if (!stop) { setFailed(r.some((x) => x.status === 'rejected')); setLoading(false); } });
+    return () => { stop = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+
+  return { grids, loading, failed };
+}

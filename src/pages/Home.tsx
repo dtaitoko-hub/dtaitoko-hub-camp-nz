@@ -381,7 +381,7 @@ function SiteCard({ onClose, onDetails, ...p }: RowProps & { onClose: () => void
   );
 }
 
-function WhereFrom() {
+export function WhereFrom() {
   const { origin, gps, useGps, setPlace } = useApp();
   const [picking, setPicking] = useState(false);
   const [text, setText] = useState('');

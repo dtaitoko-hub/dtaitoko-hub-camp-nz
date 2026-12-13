@@ -38,6 +38,12 @@ export interface WindGridPoint {
   gust: (number | null)[];
   /** degrees the wind blows from */
   direction: (number | null)[];
+  /** °C at 2 m. The weather fields are optional: grids stored before they were added don't have them. */
+  temp?: (number | null)[];
+  /** mm of rain (and other precipitation) in the hour, to one decimal */
+  rain?: (number | null)[];
+  /** % of the sky covered by cloud */
+  cloud?: (number | null)[];
 }
 
 export interface WindGrid {
@@ -108,13 +114,22 @@ export function areaForView(lat: number, lon: number, zoom: number, current: str
 /* ---------- reading Open-Meteo's multi-location answer ---------- */
 
 export interface OpenMeteoLocation {
-  hourly?: { time?: unknown; wind_speed_10m?: unknown; wind_gusts_10m?: unknown; wind_direction_10m?: unknown };
+  hourly?: {
+    time?: unknown; wind_speed_10m?: unknown; wind_gusts_10m?: unknown; wind_direction_10m?: unknown;
+    temperature_2m?: unknown; precipitation?: unknown; cloud_cover?: unknown;
+  };
 }
 
-function series(value: unknown, label: string): (number | null)[] {
+function series(value: unknown, label: string, decimals = 0): (number | null)[] {
   if (!Array.isArray(value) || value.length !== WIND_HOURS) throw new Error(`Open-Meteo returned an incomplete ${label} series`);
   // Whole numbers keep the answer small; a km/h or a degree is finer than the forecast anyway.
-  return value.map((v) => (typeof v === 'number' && Number.isFinite(v) ? Math.round(v) : null));
+  const k = 10 ** decimals;
+  return value.map((v) => (typeof v === 'number' && Number.isFinite(v) ? Math.round(v * k) / k : null));
+}
+
+/** The weather fields are extras: a missing one is left out rather than failing the whole grid. */
+function optionalSeries(value: unknown, label: string, decimals = 0): (number | null)[] | undefined {
+  return value === undefined ? undefined : series(value, label, decimals);
 }
 
 export function hourlyTimes(value: unknown): number[] {
@@ -134,7 +149,14 @@ export function readBatch(payload: OpenMeteoLocation | OpenMeteoLocation[], batc
     if (!h) throw new Error('Open-Meteo returned no hourly grid data');
     const t = hourlyTimes(h.time);
     if (t.some((x, j) => x !== times[j])) throw new Error('Open-Meteo returned mismatched forecast hours');
-    return { ...batch[i], wind: series(h.wind_speed_10m, 'wind speed'), gust: series(h.wind_gusts_10m, 'wind gust'), direction: series(h.wind_direction_10m, 'wind direction') };
+    const point: WindGridPoint = { ...batch[i], wind: series(h.wind_speed_10m, 'wind speed'), gust: series(h.wind_gusts_10m, 'wind gust'), direction: series(h.wind_direction_10m, 'wind direction') };
+    const temp = optionalSeries(h.temperature_2m, 'temperature');
+    const rain = optionalSeries(h.precipitation, 'rain', 1);
+    const cloud = optionalSeries(h.cloud_cover, 'cloud');
+    if (temp) point.temp = temp;
+    if (rain) point.rain = rain;
+    if (cloud) point.cloud = cloud;
+    return point;
   });
   return { times, points };
 }
@@ -176,4 +198,36 @@ export function windAt(grid: WindGrid, lat: number, lon: number, hour: number): 
   if (weight <= 0) return null;
   const direction = ((Math.atan2(u, v) * 180) / Math.PI + 360) % 360;
   return { wind: w / weight, gust: gw > 0 ? g / gw : null, direction };
+}
+
+/** True when the grid carries temperature, rain and cloud as well as wind (grids from before 14 Dec 2026 don't). */
+export function hasWeather(grid: WindGrid): boolean {
+  return grid.points.some((p) => Array.isArray(p.temp) && Array.isArray(p.rain) && Array.isArray(p.cloud));
+}
+
+/** Temperature, rain and cloud at a place and hour, blended from the four grid points around it. */
+export function weatherAt(grid: WindGrid, lat: number, lon: number, hour: number): { temp: number | null; rain: number | null; cloud: number | null } | null {
+  const [south, west] = grid.bounds;
+  const fr = (lat - south) / grid.step, fc = (lon - west) / grid.step;
+  if (fr < -0.5 || fc < -0.5 || fr > grid.rows - 0.5 || fc > grid.columns - 0.5) return null;
+  const r0 = Math.max(0, Math.min(grid.rows - 1, Math.floor(fr))), c0 = Math.max(0, Math.min(grid.columns - 1, Math.floor(fc)));
+  const r1 = Math.min(grid.rows - 1, r0 + 1), c1 = Math.min(grid.columns - 1, c0 + 1);
+  const tr = Math.max(0, Math.min(1, fr - r0)), tc = Math.max(0, Math.min(1, fc - c0));
+  const sums = { temp: [0, 0], rain: [0, 0], cloud: [0, 0] } as Record<'temp' | 'rain' | 'cloud', [number, number]>;
+  const add = (r: number, c: number, k: number) => {
+    if (k <= 0) return;
+    const p = grid.points[r * grid.columns + c];
+    for (const f of ['temp', 'rain', 'cloud'] as const) {
+      const v = p?.[f]?.[hour];
+      if (v != null) { sums[f][0] += v * k; sums[f][1] += k; }
+    }
+  };
+  add(r0, c0, (1 - tr) * (1 - tc)); add(r0, c1, (1 - tr) * tc); add(r1, c0, tr * (1 - tc)); add(r1, c1, tr * tc);
+  const out = (f: 'temp' | 'rain' | 'cloud') => (sums[f][1] > 0 ? sums[f][0] / sums[f][1] : null);
+  return { temp: out('temp'), rain: out('rain'), cloud: out('cloud') };
+}
+
+/** Which grid to read for a place: the regional area it's in, or the whole-country grid outside them all. */
+export function areaFor(lat: number, lon: number): string {
+  return areaForView(lat, lon, REGIONAL_MIN_ZOOM) ?? OVERVIEW_AREA;
 }

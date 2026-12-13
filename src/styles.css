@@ -609,3 +609,23 @@ a.item-main { color: inherit; text-decoration: none; display: block; }
 @keyframes live-pulse { 50% { opacity: 0.35; } }
 @media (prefers-reduced-motion: reduce) { .live-dot { animation: none; } }
 .kind.live-kind { color: var(--brand); }
+
+/* Four tabs: on narrow phones "Where to go" shortens to "Where" */
+.switch { grid-template-columns: repeat(4, 1fr); }
+.switch button { font-size: 15px; letter-spacing: 0.1em; padding: 0 4px; }
+@media (max-width: 430px) { .switch-more { display: none; } }
+
+/* Where to go */
+.where-page .lede { font-size: 17px; margin-top: 0; }
+.where-page fieldset.pick { border: 0; padding: 0; margin: 12px 0 0; min-width: 0; }
+.where-page fieldset.pick legend { font-family: var(--font-label); font-weight: 700; font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-2); margin-bottom: 6px; padding: 0; }
+.chips.wrap-chips { flex-wrap: wrap; overflow: visible; }
+.where-results-h { font-family: var(--font-map); font-weight: 700; font-size: 20px; letter-spacing: 0.1em; text-transform: uppercase; border-top: 2px solid var(--ink); padding-top: 10px; margin: 18px 0 6px; }
+.where-list { counter-reset: pick; }
+.where-item { border-bottom: 1px solid var(--rule); counter-increment: pick; }
+.where-main { display: block; width: 100%; text-align: left; background: none; border: 0; color: inherit; padding: 10px 6px 10px 34px; cursor: pointer; position: relative; font: inherit; }
+.where-main::before { content: counter(pick); position: absolute; left: 4px; top: 12px; width: 22px; height: 22px; border-radius: 50%; background: var(--ink); color: var(--paper); font-family: var(--font-label); font-weight: 700; font-size: 12.5px; display: grid; place-items: center; }
+.where-why { display: block; margin-top: 4px; font-size: 15.5px; }
+.where-more { display: block; margin-top: 4px; font-family: var(--font-label); font-weight: 700; font-size: 12.5px; letter-spacing: 0.04em; color: var(--brand); }
+.where-detail { padding: 0 6px 12px 34px; }
+.where-detail .btn-link { display: block; margin-top: 8px; text-align: center; }
