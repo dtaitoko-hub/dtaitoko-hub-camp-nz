@@ -7,7 +7,7 @@ import mapWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 setWorkerUrl(mapWorkerUrl);
 import type { AccessAnswer, Site } from '../../shared/types';
 import type { Spot } from '../../shared/spots';
-import { ACCESS_CAVEATS, NOT_PUBLIC_MESSAGE, NOT_PUBLIC_OR_WATER_MESSAGE, TIER_ZOOM } from '../../shared/access';
+import { ACCESS_CAVEATS, NOT_PUBLIC_MESSAGE, NOT_PUBLIC_OR_WATER_MESSAGE, OVERVIEW_MIN_ZOOM, TIER_ZOOM } from '../../shared/access';
 import { FC_PROHIBITED, FC_RESTRICTED } from '../../shared/camping';
 import { describeTrack, OVERLAY_ZOOM, type OverlayKind, type TrackProps } from '../../shared/doclayers';
 import { tileFor } from '../../shared/geo';
@@ -100,19 +100,22 @@ function overlayLayers(): AddLayerObject[] {
   const hidden = { visibility: 'none' as const };
   const layers: unknown[] = [
     // hunting areas
-    { id: 'hunt-fill', type: 'fill', source: 'hunt', layout: hidden, paint: {
+    { id: 'hunt-fill', type: 'fill', source: 'hunt', minzoom: OVERLAY_ZOOM.hunting, layout: hidden, paint: {
       'fill-color': ['match', ['get', 's'], 'prohibited', HUNT_COLOURS.prohibited, 'restricted', HUNT_COLOURS.restricted, HUNT_COLOURS.permitted],
       'fill-opacity': ['match', ['get', 's'], 'prohibited', 0.32, 'restricted', 0.16, 0.18] } },
-    { id: 'hunt-line', type: 'line', source: 'hunt', layout: hidden, filter: ['!', ['==', ['get', 's'], 'restricted']], paint: {
+    { id: 'hunt-line', type: 'line', source: 'hunt', minzoom: OVERLAY_ZOOM.hunting, layout: hidden, filter: ['!', ['==', ['get', 's'], 'restricted']], paint: {
       'line-color': ['match', ['get', 's'], 'prohibited', HUNT_COLOURS.prohibited, HUNT_COLOURS.permitted], 'line-width': 1.5 } },
-    { id: 'hunt-line-restricted', type: 'line', source: 'hunt', layout: hidden, filter: ['==', ['get', 's'], 'restricted'], paint: {
+    { id: 'hunt-line-restricted', type: 'line', source: 'hunt', minzoom: OVERLAY_ZOOM.hunting, layout: hidden, filter: ['==', ['get', 's'], 'restricted'], paint: {
       'line-color': HUNT_COLOURS.restricted, 'line-width': 2, 'line-dasharray': [3, 2] } },
-    { id: 'hunt-line-ballot', type: 'line', source: 'hunt', layout: hidden,
+    { id: 'hunt-line-ballot', type: 'line', source: 'hunt', minzoom: OVERLAY_ZOOM.hunting, layout: hidden,
       filter: ['all', ['==', ['get', 's'], 'permitted'], ['in', 'oar', ['coalesce', ['get', 'b'], '']]], paint: {
       'line-color': HUNT_COLOURS.permitted, 'line-width': 2.5, 'line-dasharray': [1, 2] } },
+    // public access, zoomed out: big pieces only, simplified, until the full area tier takes over
+    { id: 'access-lo-fill', type: 'fill', source: 'accessLo', maxzoom: TIER_ZOOM.area, layout: hidden, paint: { 'fill-color': accessColour, 'fill-opacity': 0.3 } },
+    { id: 'access-lo-edge', type: 'line', source: 'accessLo', maxzoom: TIER_ZOOM.area, layout: hidden, paint: { 'line-color': accessColour, 'line-width': 0.8, 'line-opacity': 0.6 } },
     // public access: big areas as fill with a thin edge
-    { id: 'access-fill', type: 'fill', source: 'access', layout: hidden, filter: ['!', narrow], paint: { 'fill-color': accessColour, 'fill-opacity': 0.26 } },
-    { id: 'access-edge', type: 'line', source: 'access', layout: hidden, filter: ['!', narrow], paint: { 'line-color': accessColour, 'line-width': 1, 'line-opacity': 0.55 } },
+    { id: 'access-fill', type: 'fill', source: 'access', minzoom: TIER_ZOOM.area, layout: hidden, filter: ['!', narrow], paint: { 'fill-color': accessColour, 'fill-opacity': 0.26 } },
+    { id: 'access-edge', type: 'line', source: 'access', minzoom: TIER_ZOOM.area, layout: hidden, filter: ['!', narrow], paint: { 'line-color': accessColour, 'line-width': 1, 'line-opacity': 0.55 } },
     // narrow features: pale casing, fill, bold line
     { id: 'access-narrow-fill', type: 'fill', source: 'access', layout: hidden, filter: ['all', narrow, ['!', L_IS(FC_RESTRICTED)]], paint: {
       'fill-color': ['case', MARGINAL, ACCESS_COLOURS.conservation, accessColour], 'fill-opacity': ['case', L_IS(FC_PROHIBITED), 0.3, 0.45] } },
@@ -128,9 +131,9 @@ function overlayLayers(): AddLayerObject[] {
     { id: 'fish-dashed', type: 'line', source: 'fish', layout: hidden, filter: ['!=', ['get', 'k'], 'mr'], paint: {
       'line-color': ['match', ['get', 'k'], 'hpa', FISH_COLOURS.highProtection, FISH_COLOURS.taupo], 'line-width': 3, 'line-dasharray': [3, 2] } },
     // tracks
-    { id: 'track-casing', type: 'line', source: 'tracks', layout: { ...hidden, 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': PIN_INK, 'line-width': 6.5, 'line-opacity': 0.85 } },
-    { id: 'track-line', type: 'line', source: 'tracks', layout: { ...hidden, 'line-cap': 'round', 'line-join': 'round' }, filter: ['!=', ['get', 'open'], false], paint: { 'line-color': TRACK_COLOUR, 'line-width': 3.5 } },
-    { id: 'track-closed', type: 'line', source: 'tracks', layout: hidden, filter: ['==', ['get', 'open'], false], paint: { 'line-color': PIN_CLOSED, 'line-width': 3, 'line-dasharray': [2, 2] } },
+    { id: 'track-casing', type: 'line', source: 'tracks', minzoom: OVERLAY_ZOOM.tracks, layout: { ...hidden, 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': PIN_INK, 'line-width': 6.5, 'line-opacity': 0.85 } },
+    { id: 'track-line', type: 'line', source: 'tracks', minzoom: OVERLAY_ZOOM.tracks, layout: { ...hidden, 'line-cap': 'round', 'line-join': 'round' }, filter: ['!=', ['get', 'open'], false], paint: { 'line-color': TRACK_COLOUR, 'line-width': 3.5 } },
+    { id: 'track-closed', type: 'line', source: 'tracks', minzoom: OVERLAY_ZOOM.tracks, layout: hidden, filter: ['==', ['get', 'open'], false], paint: { 'line-color': PIN_CLOSED, 'line-width': 3, 'line-dasharray': [2, 2] } },
     // pins
     { id: 'pins', type: 'symbol', source: 'sites', filter: ['all', ['!', ['has', 'point_count']], ['!=', ['get', 'sel'], true]], layout: {
       'icon-image': ['concat', ['get', 'kind'], ['case', ['get', 'closed'], '-closed', '']], 'icon-allow-overlap': true, 'icon-ignore-placement': true } },
@@ -141,7 +144,7 @@ function overlayLayers(): AddLayerObject[] {
 }
 
 const OVERLAY_LAYERS: Record<'access' | 'hunting' | 'tracks' | 'fishing', string[]> = {
-  access: ['access-fill', 'access-edge', 'access-narrow-fill', 'access-casing', 'access-narrow-line', 'access-dashed'],
+  access: ['access-lo-fill', 'access-lo-edge', 'access-fill', 'access-edge', 'access-narrow-fill', 'access-casing', 'access-narrow-line', 'access-dashed'],
   hunting: ['hunt-fill', 'hunt-line', 'hunt-line-restricted', 'hunt-line-ballot'],
   tracks: ['track-casing', 'track-line', 'track-closed'],
   fishing: ['fish-fill', 'fish-line', 'fish-dashed'],
@@ -208,6 +211,7 @@ interface Props {
 }
 
 type Overlay = 'access' | 'hunting' | 'tracks' | 'fishing';
+type OverlaySource = 'accessLo' | 'access' | 'hunt' | 'tracks';
 interface SavedView { lat: number; lon: number; z: number; b?: number; p?: number }
 
 export function MapView({ sites, closedIds, selectedId, focus, origin, onSelect, visible, card, spots, selectedSpotId, spotFocus, onSelectSpot, onMarkAt, tools }: Props) {
@@ -230,7 +234,7 @@ export function MapView({ sites, closedIds, selectedId, focus, origin, onSelect,
   const tapPin = useRef<Marker | null>(null);
   const youMarker = useRef<Marker | null>(null);
   const clusterMarkers = useRef(new Map<number, Marker>());
-  const overlayData = useRef<Record<string, GeoJSON.Feature[]>>({ access: [], hunt: [], tracks: [], fish: [] });
+  const overlayData = useRef<Record<string, GeoJSON.Feature[]>>({ accessLo: [], access: [], hunt: [], tracks: [], fish: [] });
   const loadedTiles = useRef(new Set<string>());
   const drawn = useRef(new Set<string>());
   const fishLoaded = useRef(false);
@@ -285,7 +289,7 @@ export function MapView({ sites, closedIds, selectedId, focus, origin, onSelect,
     m.touchZoomRotate.enableRotation();
 
     m.on('load', () => {
-      for (const id of ['access', 'hunt', 'tracks', 'fish']) m.addSource(id, { type: 'geojson', data: EMPTY });
+      for (const id of ['accessLo', 'access', 'hunt', 'tracks', 'fish']) m.addSource(id, { type: 'geojson', data: EMPTY });
       m.addSource('sites', { type: 'geojson', data: EMPTY, cluster: true, clusterMaxZoom: CLUSTER_MAX_ZOOM, clusterRadius: 48 });
       addPinImages(m);
       for (const layer of overlayLayers()) m.addLayer(layer);
@@ -414,8 +418,7 @@ export function MapView({ sites, closedIds, selectedId, focus, origin, onSelect,
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  /* ---------- base map, faded when access or hunting shading is on, dimmed at night ---------- */
-  const fade = on.access || on.hunting;
+  /* ---------- base map, dimmed at night (kept in full colour under the overlays) ---------- */
   useEffect(() => {
     const m = map.current;
     if (!m || !ready) return;
@@ -424,9 +427,7 @@ export function MapView({ sites, closedIds, selectedId, focus, origin, onSelect,
       for (const d of bases.current) {
         const id = `base-${d.id}`;
         m.setLayoutProperty(id, 'visibility', d.id === base ? 'visible' : 'none');
-        m.setPaintProperty(id, 'raster-saturation', fade ? -0.85 : 0);
-        m.setPaintProperty(id, 'raster-contrast', fade ? -0.15 : 0);
-        m.setPaintProperty(id, 'raster-brightness-max', dark ? (fade ? 0.75 : 0.82) : 1);
+        m.setPaintProperty(id, 'raster-brightness-max', dark ? 0.82 : 1);
       }
     };
     apply();
@@ -436,7 +437,7 @@ export function MapView({ sites, closedIds, selectedId, focus, origin, onSelect,
     mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
     mq?.addEventListener('change', apply);
     return () => { mo.disconnect(); mq?.removeEventListener('change', apply); };
-  }, [base, fade, ready]);
+  }, [base, ready]);
 
   /* ---------- 3D terrain ---------- */
   useEffect(() => {
@@ -561,7 +562,7 @@ export function MapView({ sites, closedIds, selectedId, focus, origin, onSelect,
         .catch(() => { fishLoaded.current = false; });
     }
 
-    const add = (source: 'access' | 'hunt' | 'tracks', fc: GeoJSON.FeatureCollection, keyOf: (f: GeoJSON.Feature) => string | null) => {
+    const add = (source: OverlaySource, fc: GeoJSON.FeatureCollection, keyOf: (f: GeoJSON.Feature) => string | null) => {
       const fresh = fc.features.filter((f) => {
         const k = keyOf(f);
         if (k == null) return true;
@@ -577,15 +578,17 @@ export function MapView({ sites, closedIds, selectedId, focus, origin, onSelect,
     const fetchVisible = () => {
       const z = m.getZoom();
       const b = m.getBounds();
-      const jobs: { key: string; url: string; source: 'access' | 'hunt' | 'tracks'; keyOf: (f: GeoJSON.Feature) => string | null }[] = [];
-      const tiles = (tz: number, prefix: string, url: (x: number, y: number) => string, source: 'access' | 'hunt' | 'tracks', keyOf: (f: GeoJSON.Feature) => string | null) => {
-        if (z < tz) return;
+      const jobs: { key: string; url: string; source: OverlaySource; keyOf: (f: GeoJSON.Feature) => string | null }[] = [];
+      const tiles = (tz: number, prefix: string, url: (x: number, y: number) => string, source: OverlaySource, keyOf: (f: GeoJSON.Feature) => string | null, minZ = tz, maxZ = Infinity) => {
+        if (z < minZ || z >= maxZ) return;
         const a = tileFor(Math.min(b.getNorth(), -28), Math.max(b.getWest(), 165), tz);
         const c = tileFor(Math.max(b.getSouth(), -53), Math.min(b.getEast(), 180), tz);
         for (let x = a.x; x <= c.x; x++) for (let y = a.y; y <= c.y; y++) jobs.push({ key: `${prefix}/${x}/${y}`, url: url(x, y), source, keyOf });
       };
       const accessKey = (f: GeoJSON.Feature) => { const p = f.properties as { l: number; id: number | null }; return p.id == null ? null : `a${p.l}:${p.id}`; };
       if (on.access) {
+        const loKey = (f: GeoJSON.Feature) => { const k = accessKey(f); return k && 'o' + k; };
+        tiles(TIER_ZOOM.overview, 'access-overview', (x, y) => `/api/access-tile?tier=overview&z=${TIER_ZOOM.overview}&x=${x}&y=${y}`, 'accessLo', loKey, OVERVIEW_MIN_ZOOM, TIER_ZOOM.area);
         for (const tier of ['area', 'fine'] as const) {
           const tz = TIER_ZOOM[tier];
           tiles(tz, `access-${tier}`, (x, y) => `/api/access-tile?tier=${tier}&z=${tz}&x=${x}&y=${y}`, 'access', accessKey);
@@ -667,7 +670,8 @@ export function MapView({ sites, closedIds, selectedId, focus, origin, onSelect,
   const activeCount = Object.values(on).filter(Boolean).length + (wind ? 1 : 0) + (sun ? 1 : 0);
   const picked = selectedId ? sites.find((s) => s.id === selectedId) ?? null : null;
   const hint =
-    on.access && zoom < TIER_ZOOM.area ? 'Zoom in to see public access land.'
+    on.access && zoom < OVERVIEW_MIN_ZOOM ? 'Zoom in to see public access land.'
+    : on.access && zoom < TIER_ZOOM.area ? 'Zoomed out, only big conservation land and reserves show. Zoom in for all of it.'
     : on.access && zoom < TIER_ZOOM.fine ? 'Zoom in further for paper roads, strips and easements.'
     : (on.hunting || on.tracks) && zoom < OVERLAY_ZOOM.hunting ? `Zoom in to see ${[on.hunting && 'hunting areas', on.tracks && 'tracks'].filter(Boolean).join(' and ')}.`
     : null;
@@ -714,6 +718,7 @@ export function MapView({ sites, closedIds, selectedId, focus, origin, onSelect,
           </div>
           <div className="lp-section">
             <span className="label">Show on the map</span>
+            {hint && <p className="lp-help lp-zoom" role="status">{hint}</p>}
             <LayerRow label="Can I go here?" sub="Public access land, paper roads, strips" on={on.access} onClick={() => toggle('access')}>
               <Key c={ACCESS_COLOURS.conservation} t="Conservation" /><Key c={ACCESS_COLOURS.reserve} t="Reserve" /><Key c={ACCESS_COLOURS.council} t="Council park" />
               <Key c={ACCESS_COLOURS.conservation} t="Marginal strip" line /><Key c={ACCESS_COLOURS.easement} t="Esplanade/easement" line />

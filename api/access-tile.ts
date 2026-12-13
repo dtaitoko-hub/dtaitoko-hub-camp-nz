@@ -1,9 +1,9 @@
-// GET /api/access-tile?tier=area|fine&z=&x=&y=: public access land for one map tile, as GeoJSON.
+// GET /api/access-tile?tier=overview|area|fine&z=&x=&y=: public access land for one map tile, as GeoJSON.
 // Herenga ā Nuku don't publish map tiles for this data, so we cut it by tile, simplify it to the
 // tile's resolution and cache it at the edge for a week (the data is updated monthly).
 
 import { arcQueryAll, badRequest, DAY, json, upstreamError } from './_lib/http.js';
-import { ACCESS_LAYERS, ACCESS_SERVICE, TIER_ZOOM } from '../shared/access.js';
+import { ACCESS_LAYERS, ACCESS_SERVICE, OVERVIEW_MIN_AREA, TIER_ZOOM } from '../shared/access.js';
 import { tileBounds } from '../shared/geo.js';
 import { DOC_FREEDOM_CAMPING, FC_PROHIBITED, FC_RESTRICTED } from '../shared/camping.js';
 
@@ -12,7 +12,7 @@ interface GeoFeature { type: 'Feature'; geometry: unknown; properties: Record<st
 export async function GET(request: Request): Promise<Response> {
   const url = new URL(request.url);
   const tier = url.searchParams.get('tier');
-  if (tier !== 'area' && tier !== 'fine') return badRequest('tier must be area or fine');
+  if (tier !== 'area' && tier !== 'fine' && tier !== 'overview') return badRequest('tier must be overview, area or fine');
   const z = Number(url.searchParams.get('z'));
   const x = Number(url.searchParams.get('x'));
   const y = Number(url.searchParams.get('y'));
@@ -22,14 +22,16 @@ export async function GET(request: Request): Promise<Response> {
   }
   const [w, s, e, nth] = tileBounds(z, x, y);
   // Roughly the size of one screen pixel when the tile is shown at its own zoom plus one.
-  const tolerance = (e - w) / 512;
+  // The overview is drawn up to three zooms past its own, but only as a rough guide: simplify harder.
+  const tolerance = (e - w) / (tier === 'overview' ? 256 : 512);
   try {
-    const layers = ACCESS_LAYERS.filter((l) => l.tier === tier);
+    const layers = tier === 'overview' ? ACCESS_LAYERS.filter((l) => l.overview) : ACCESS_LAYERS.filter((l) => l.tier === tier);
     const parts = await Promise.all(
       layers.map((layer) =>
         arcQueryAll<GeoFeature>(`${ACCESS_SERVICE}/${layer.id}`, {
           // Formed roads are obvious on the ground and would cover the map; only shade unformed ("paper") roads.
-          where: layer.id === 1 ? "paa_type = 'Unformed Legal Road Parcel'" : '1=1',
+          where: layer.id === 1 ? "paa_type = 'Unformed Legal Road Parcel'"
+            : tier === 'overview' ? `Shape__Area > ${OVERVIEW_MIN_AREA}` : '1=1',
           geometry: `${w},${s},${e},${nth}`,
           geometryType: 'esriGeometryEnvelope',
           inSR: 4326,
