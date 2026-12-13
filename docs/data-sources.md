@@ -48,3 +48,5 @@ Used for the wind map and the wind table on site pages, because MET Norway has n
 ## Base map: LINZ Basemaps
 
 **A key is required.** Tiles without one return 400 "API Key Invalid: missing". Standard keys are issued automatically by the Basemaps website but expire after 90 days and are capped at 1,000 requests a minute. For a public app, email basemaps@linz.govt.nz for Developer access: free, keys don't expire, and they can be locked to our domain. Licence CC BY 4.0, credit "Toitū Te Whenua LINZ".
+
+The map's style switcher (Layers, Map) offers three LINZ tile sets: `topo-raster` (Topo), `aerial` (Aerial) and `hillshade` (Hillshade), plus `elevation` for 3D terrain. All are listed in `src/lib/basemaps.ts`. Tile URLs look like `https://basemaps.linz.govt.nz/v1/tiles/{set}/WebMercatorQuad/{z}/{x}/{y}.webp?api=KEY`. Without `VITE_LINZ_API_KEY` the map shows OpenTopoMap only (development).
