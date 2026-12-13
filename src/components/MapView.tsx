@@ -12,6 +12,7 @@ import { FC_PROHIBITED, FC_RESTRICTED } from '../../shared/camping';
 import { describeTrack, OVERLAY_ZOOM, type OverlayKind, type TrackProps } from '../../shared/doclayers';
 import { tileFor } from '../../shared/geo';
 import { LINZ_API_KEY } from '../config';
+import { baseMaps, pickBase, LINZ_TILES, type BaseDef } from '../lib/basemaps';
 import { load, save, SHARED_SPOT_ID } from '../lib/store';
 import { WindLayer } from './WindLayer';
 import { SunLayer } from './SunLayer';
@@ -36,25 +37,9 @@ const PIN_FREEDOM = '#84541f';
 const PIN_SELECTED = '#1b5c42';
 const HALO = '#fffdf5';
 
-/* ---------- base maps ---------- */
-const LINZ = 'https://basemaps.linz.govt.nz/v1/tiles';
-const OSM_TOPO_CREDIT =
-  'Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> contributors, SRTM | Map style © <a href="https://opentopomap.org" target="_blank" rel="noreferrer">OpenTopoMap</a> (CC BY-SA)';
-const LINZ_CREDIT = '© <a href="https://www.linz.govt.nz/" target="_blank" rel="noreferrer">Toitū Te Whenua LINZ</a> CC BY 4.0';
+/* ---------- base maps: see lib/basemaps.ts ---------- */
+const LINZ = LINZ_TILES;
 const DATA_CREDIT = 'DOC, Herenga ā Nuku';
-
-interface BaseDef { id: string; label: string; tiles: string[]; maxzoom: number; attribution: string }
-function baseMaps(): BaseDef[] {
-  const openTopo: BaseDef = {
-    id: 'shaded', label: LINZ_API_KEY ? 'Shaded' : 'Topo',
-    tiles: ['a', 'b', 'c'].map((s) => `https://${s}.tile.opentopomap.org/{z}/{x}/{y}.png`), maxzoom: 17, attribution: OSM_TOPO_CREDIT,
-  };
-  if (!LINZ_API_KEY) return [openTopo];
-  const linz = (id: string, label: string, set: string, maxzoom: number): BaseDef => ({
-    id, label, tiles: [`${LINZ}/${set}/WebMercatorQuad/{z}/{x}/{y}.webp?api=${LINZ_API_KEY}`], maxzoom, attribution: LINZ_CREDIT,
-  });
-  return [linz('topo', 'Topo', 'topo-raster', 17), openTopo, linz('aerial', 'Aerial', 'aerial', 19)];
-}
 
 /* ---------- pin icons, drawn once on a canvas (no icon files or fonts needed) ---------- */
 function pinImage(kind: 'camp' | 'hut' | 'free', fill: string, ring: string, size: number): ImageData {
@@ -229,11 +214,8 @@ export function MapView({ sites, closedIds, selectedId, focus, origin, onSelect,
   const el = useRef<HTMLDivElement>(null);
   const map = useRef<MLMap | null>(null);
   const [ready, setReady] = useState(false);
-  const bases = useRef<BaseDef[]>(baseMaps());
-  const [base, setBase] = useState<string>(() => {
-    const b = load<string>('base', '');
-    return bases.current.some((x) => x.id === b) ? b : bases.current[0].id;
-  });
+  const bases = useRef<BaseDef[]>(baseMaps(LINZ_API_KEY));
+  const [base, setBase] = useState<string>(() => pickBase(bases.current, load<string>('base', '')));
   const [on, setOn] = useState<Record<Overlay, boolean>>(() => ({
     access: load('accessOn', false), hunting: load('huntingOn', false), tracks: load('tracksOn', false), fishing: load('fishingOn', false),
   }));
