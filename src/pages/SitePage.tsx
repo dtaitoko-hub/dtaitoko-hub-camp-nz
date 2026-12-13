@@ -7,6 +7,7 @@ import { compassPoint, describeSymbol } from '../../shared/weather';
 import { distanceKm, formatDistance } from '../../shared/geo';
 import type { Facilities, Site, WeatherResponse } from '../../shared/types';
 import { SiteWind } from '../components/SiteWind';
+import { SiteAwning } from '../components/Awning';
 import { SiteSun } from '../components/Sun';
 
 function directionsUrl(s: Site): string {
@@ -120,6 +121,7 @@ export function SitePage({ id }: { id: string }) {
 
       <Weather site={site} />
       <SiteWind lat={site.lat} lon={site.lon} />
+      {site.kind !== 'hut' && site.access.some((a) => a === 'Car' || a === 'Campervan' || a === 'Caravan') && <SiteAwning lat={site.lat} lon={site.lon} />}
       <SiteSun lat={site.lat} lon={site.lon} />
 
       {site.intro && <p style={{ fontSize: 18, marginTop: 14 }}>{site.intro}</p>}

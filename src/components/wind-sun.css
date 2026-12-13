@@ -95,3 +95,17 @@
 .wb-status:empty { display: none; }
 .wb-side { display: flex; flex-direction: column; align-items: flex-end; flex: none; }
 .wb-credit { font-family: var(--font-map); font-size: 10.5px; line-height: 1; color: var(--ink-2); text-decoration: none; margin-top: -2px; }
+
+/* Awning parking */
+.awning-layout { display: grid; grid-template-columns: minmax(150px, 210px) 1fr; gap: 14px; align-items: start; }
+@media (max-width: 520px) { .awning-layout { grid-template-columns: 1fr; } .awning-compass { max-width: 230px; margin: 0 auto; } }
+.awning-compass { width: 100%; height: auto; display: block; }
+.awning-compass .ac-cardinal { font-family: var(--font-label); font-weight: 700; font-size: 13px; fill: var(--ink-2); }
+.awning-compass .ac-label { font-family: var(--font-label); font-weight: 600; font-size: 11px; fill: var(--ink); }
+.awning-compass .ac-van { font-family: var(--font-label); font-weight: 700; font-size: 11px; letter-spacing: 0.12em; fill: var(--ink); }
+.awning-lines { margin: 0 0 8px; padding-left: 18px; }
+.awning-lines li { margin: 0 0 6px; }
+.awning-lines li:first-child { font-weight: 700; }
+.awning-goal { padding-top: 2px; }
+.awning-day { margin: 2px 0 8px; font-style: italic; }
+.awning-brand { border-top: 1px solid var(--rule); padding-top: 8px; margin-top: 10px; font-size: 15px; }

@@ -135,7 +135,7 @@ export function SunFacts({ lat, lon, date, day, now, compact = false }: { lat: n
         {now && <><dt>Sun now</dt><dd>{Math.round(now.elevation)}° up, {compassName(now.azimuth)} ({deg(now.azimuth)})</dd></>}
         <dt>Highest</dt><dd>{Math.round(day.noonElevation)}° up in the north at {nzClock(day.solarNoon)}</dd>
         <dt>Sun hours</dt><dd>{hm(day.daylightHours)} of daylight; {hm(day.usableHours)} with the sun above {USABLE_SUN_ELEVATION}°</dd>
-        <dt>Afternoon</dt><dd>At {nzClock(new Date(day.solarNoon.getTime() + 3 * 3600e3))} the sun is {Math.round(afternoon.elevation)}° up in the {compassName(afternoon.azimuth)}: pitch the awning on that side for shade.</dd>
+        <dt>Afternoon</dt><dd>At {nzClock(new Date(day.solarNoon.getTime() + 3 * 3600e3))} the sun is {Math.round(afternoon.elevation)}° up in the {compassName(afternoon.azimuth)}. For afternoon shade, open the awning on the van’s {compassName((afternoon.azimuth + 180) % 360)} side so the van blocks it.</dd>
       </dl>
       <h3 className="sun-sub">Solar panel</h3>
       <p>Face it <b>true north</b>. A phone compass on magnetic north reads about <b>{360 - offset}°</b> for that ({offset}° left of its N).</p>

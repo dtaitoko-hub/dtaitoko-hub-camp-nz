@@ -3,6 +3,15 @@ import { hydrateSite } from '../../shared/normalise';
 import { EMPTY_FILTERS, type FilterState } from '../../shared/filters';
 import type { Alert, AlertsResponse, Site } from '../../shared/types';
 import { newSpotId, type Spot } from '../../shared/spots';
+import { distanceKm } from '../../shared/geo';
+import { TOWNS } from './places';
+
+/** The town in our list closest to a point, if one is within 60 km. */
+function nearestTown(lat: number, lon: number): string | null {
+  let best: { name: string; km: number } | null = null;
+  for (const t of TOWNS) { const km = distanceKm(lat, lon, t.lat, t.lon); if (!best || km < best.km) best = { name: t.name, km }; }
+  return best && best.km <= 60 ? best.name : null;
+}
 
 /* ---------- small storage helpers (storage can be blocked; the app must still work) ---------- */
 export function load<T>(key: string, fallback: T): T {
@@ -22,7 +31,8 @@ export function save(key: string, value: unknown): void {
 }
 
 /* ---------- where the list is sorted from ---------- */
-export interface Origin { lat: number; lon: number; label: string; source: 'gps' | 'place' }
+/** acc: how sure the phone or computer is of the spot, metres (computers without GPS guess from the internet connection) */
+export interface Origin { lat: number; lon: number; label: string; source: 'gps' | 'place'; acc?: number }
 type GpsState = 'idle' | 'asking' | 'denied' | 'unavailable';
 
 interface AppState {
@@ -112,7 +122,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setGps('asking');
     navigator.geolocation.getCurrentPosition(
       (p) => {
-        const o: Origin = { lat: p.coords.latitude, lon: p.coords.longitude, label: 'your location', source: 'gps' };
+        const near = nearestTown(p.coords.latitude, p.coords.longitude);
+        const o: Origin = { lat: p.coords.latitude, lon: p.coords.longitude, label: near ? `your location, near ${near}` : 'your location', source: 'gps', acc: Math.round(p.coords.accuracy) };
         setOrigin(o);
         save('origin', o);
         save('gpsAsked', true);
