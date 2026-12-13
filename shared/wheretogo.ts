@@ -43,7 +43,11 @@ export function siteHas(site: Site, want: WantKey): boolean {
   const f = site.facilities;
   switch (want) {
     case 'caravan': return site.access.includes('Caravan');
-    case 'driveIn': return site.access.some((a) => a === 'Car' || a === 'Campervan' || a === 'Caravan');
+    case 'driveIn':
+      if (site.access.length) return site.access.some((a) => a === 'Car' || a === 'Campervan' || a === 'Caravan');
+      // DOC doesn't list access for every site: council spots are by the road, and so are DOC's
+      // serviced, standard and scenic campsites; basic and backcountry ones often aren't.
+      return site.kind === 'freedom' || (site.kind === 'campsite' && /serviced|standard|scenic/i.test(site.category ?? ''));
     case 'power': return f.power === true;
     case 'dumpStation': return f.dumpStation === true;
     case 'showers': return f.showers === true;

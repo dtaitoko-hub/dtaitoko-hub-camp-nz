@@ -395,6 +395,7 @@ export function WhereFrom() {
       <span>
         {origin ? <>Sorted from <b>{origin.label}</b>.</> : gps === 'asking' ? 'Finding your location…' : 'Share your location to see the nearest first.'}
         {gps === 'denied' && !origin && ' Location is turned off for this site; pick a town instead.'}
+        {origin?.source === 'gps' && (origin.acc ?? 0) > 5000 && <> That’s a rough guess from your internet connection (computers have no GPS): choose a town if it’s wrong.</>}
       </span>
       {origin?.source !== 'gps' && gps !== 'asking' && <button className="linkish" onClick={useGps}>Use my location</button>}
       <button className="linkish" onClick={() => setPicking((v) => !v)} aria-expanded={picking}>{picking ? 'Cancel' : 'Choose a town'}</button>

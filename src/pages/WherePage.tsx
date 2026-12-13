@@ -9,7 +9,7 @@ import { load, save, useApp } from '../lib/store';
 import { useWindGrids } from '../lib/useWindGrid';
 import { formatDistance } from '../../shared/geo';
 import { areaFor, hasWeather } from '../../shared/wind-grid';
-import { candidates, describeDay, DESCRIBED_WANTS, gridDays, PREF_KEYS, PREF_LABELS, rankPicks, WANT_KEYS, WANT_LABELS, type PrefKey, type SitePick, type WantKey } from '../../shared/wheretogo';
+import { candidates, describeDay, siteHas, DESCRIBED_WANTS, gridDays, PREF_KEYS, PREF_LABELS, rankPicks, WANT_KEYS, WANT_LABELS, type PrefKey, type SitePick, type WantKey } from '../../shared/wheretogo';
 
 /* Where to go: pick a day, what you're after and the weather you want; get the best spots, each with
    which way to park for the awning. */
@@ -32,7 +32,14 @@ export function WherePage() {
 
   // Only the areas that hold a matching site get fetched.
   const pool = useMemo(() => (sites ? candidates(sites, { wants: c.wants, from: origin, maxKm: origin ? c.maxKm : null }) : []), [sites, c.wants, c.maxKm, origin]);
-  const areas = useMemo(() => [...new Set(pool.map((r) => areaFor(r.site.lat, r.site.lon)))], [pool]);
+  // Always load the home area's grid too, so the days show even before anything matches.
+  const areas = useMemo(() => [...new Set([origin ? areaFor(origin.lat, origin.lon) : 'nz', ...pool.map((r) => areaFor(r.site.lat, r.site.lon))])], [pool, origin]);
+  // When nothing is close enough, say how far the nearest match is.
+  const nearest = useMemo(() => {
+    if (!sites || !origin || pool.length) return null;
+    const all = candidates(sites, { wants: c.wants, from: origin, maxKm: null });
+    return all.reduce<number | null>((m, r) => (r.km != null && (m == null || r.km < m) ? r.km : m), null);
+  }, [sites, origin, pool.length, c.wants]);
   const { grids, loading, failed } = useWindGrids(areas);
   const anyGrid = Object.values(grids).find((g) => g) ?? null;
   const days = useMemo(() => (anyGrid ? gridDays(anyGrid) : []), [anyGrid]);
@@ -104,7 +111,14 @@ export function WherePage() {
           {!sites ? 'Loading campsites…' : picks.length ? `Best ${Math.min(shown, picks.length)} of ${picks.length}` : loading ? 'Checking the forecast…' : 'Results'}
         </h2>
         {!origin && <p className="muted small">Distances aren’t used until you share your location or choose a town.</p>}
-        {sites && !pool.length && <p className="empty">Nothing has all of that{origin && c.maxKm ? ` within ${c.maxKm} km` : ''}. Untick something, or go further.</p>}
+        {sites && !pool.length && (
+          <p className="empty">
+            Nothing has all of that{origin && c.maxKm ? ` within ${c.maxKm} km of ${origin.label}` : ''}.{' '}
+            {nearest != null ? (
+              <>The nearest is {formatDistance(nearest)} away. <button className="linkish" onClick={() => setC({ ...c, maxKm: DISTANCES.find((d) => d != null && d >= nearest) ?? null })}>Show it</button></>
+            ) : 'Untick something.'}
+          </p>
+        )}
         {failed && !picks.length && <p className="muted">Couldn’t load the forecast. You may be offline.</p>}
 
         <ol className="list where-list">
@@ -114,11 +128,11 @@ export function WherePage() {
                 <span className="item-name">{p.site.name}</span>
                 <span className="item-meta">{[p.site.place ?? p.site.region, p.km != null ? formatDistance(p.km) : null].filter(Boolean).join(' · ')}</span>
                 <span className="where-why"><b>{dayName(p.weather.date)}:</b> {describeDay(p.weather)}</span>
-                <span className="where-more">{open === p.site.id ? 'Hide awning parking ▴' : 'Awning parking ▾'}</span>
+                <span className="where-more">{siteHas(p.site, 'driveIn') ? (open === p.site.id ? 'Hide awning parking ▴' : 'Awning parking ▾') : (open === p.site.id ? 'Hide ▴' : 'More ▾')}</span>
               </button>
               {open === p.site.id && (
                 <div className="where-detail">
-                  <AwningAdviceView lat={p.site.lat} lon={p.site.lon} weather={p.weather} brand={false} />
+                  {siteHas(p.site, 'driveIn') ? <AwningAdviceView lat={p.site.lat} lon={p.site.lon} weather={p.weather} brand={false} /> : <p className="muted">Not a drive-in spot, so no awning parking advice.</p>}
                   <Link className="btn btn-link" href={`/site/${p.site.id}`}>Open {p.site.name}: details, directions ›</Link>
                 </div>
               )}

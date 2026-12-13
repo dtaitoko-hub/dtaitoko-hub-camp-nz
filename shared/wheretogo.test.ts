@@ -46,6 +46,12 @@ describe('what people are after', () => {
     expect(siteHas(s, 'free')).toBe(true);
     expect(siteHas(s, 'showers')).toBe(false);
   });
+  it('counts serviced and standard campsites as drive in when DOC lists no access', () => {
+    expect(siteHas(site({ id: 's', name: 'S', category: 'Standard' }), 'driveIn')).toBe(true);
+    expect(siteHas(site({ id: 'b', name: 'B', category: 'Backcountry' }), 'driveIn')).toBe(false);
+    expect(siteHas(site({ id: 'h', name: 'H', kind: 'hut', category: 'Standard' }), 'driveIn')).toBe(false);
+    expect(siteHas(site({ id: 'f', name: 'F', category: 'Standard', access: ['Foot'] }), 'driveIn')).toBe(false);
+  });
   it('reads beach, lake, river, walks and fishing from the description as whole words', () => {
     const s = site({ id: '2', name: 'Waikawa Campsite', intro: 'A grassy site beside the river, close to the beach. Good trout fishing and short walks.' });
     expect(siteHas(s, 'river')).toBe(true);
