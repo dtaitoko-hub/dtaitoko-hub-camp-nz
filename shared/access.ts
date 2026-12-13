@@ -26,8 +26,8 @@ export const TIER_ZOOM = { area: 10, fine: 12, overview: 7 } as const;
 export type AccessTier = keyof typeof TIER_ZOOM;
 /** The zoomed-out overview is shown from this map zoom until the area tier takes over. */
 export const OVERVIEW_MIN_ZOOM = 6;
-/** Overview keeps pieces bigger than this (Shape__Area, web-mercator square metres: about 30 ha in NZ). */
-export const OVERVIEW_MIN_AREA = 500000;
+/** Overview keeps pieces bigger than this (Shape__Area, web-mercator square metres: about 55 ha in NZ). */
+export const OVERVIEW_MIN_AREA = 1000000;
 
 const NOTES: Record<string, string> = {
   'Unformed Legal Road Parcel':
