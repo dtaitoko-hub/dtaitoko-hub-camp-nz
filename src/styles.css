@@ -645,19 +645,3 @@ a.item-main { color: inherit; text-decoration: none; display: block; }
 .lp-zoom { margin: 0 0 6px; padding: 4px 8px; border-left: 3px solid var(--ink); background: var(--paper-2); color: var(--ink); }
 /* Never let anything push the page sideways: a sideways scroll cut off the Layers panel's left edge. */
 html, body { overflow-x: clip; }
-
-/* Where to go: results first on a phone, choices behind Change; side by side on a laptop */
-.where-summary { display: flex; align-items: center; gap: 10px; border-top: 1px solid var(--ink); border-bottom: 1px solid var(--ink); padding: 6px 0; margin: 10px 0 0; }
-.where-summary p { flex: 1; margin: 0; font-size: 15px; line-height: 1.3; }
-.where-summary .btn { flex: none; min-height: 44px; }
-.where-choices { display: none; padding-bottom: 8px; }
-.where-choices.open { display: block; }
-.where-done { width: 100%; margin-top: 14px; min-height: 48px; }
-.where-item .ferry { font-style: normal; color: var(--caution); }
-@media (min-width: 900px) {
-  .where-page { max-width: 1100px; }
-  .where-summary { display: none; }
-  .where-cols { display: grid; grid-template-columns: minmax(300px, 380px) 1fr; gap: 28px; align-items: start; }
-  .where-choices { display: block; position: sticky; top: calc(var(--controls-h, 60px) + 8px); }
-  .where-done { display: none; }
-}

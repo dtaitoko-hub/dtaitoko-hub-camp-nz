@@ -10,6 +10,7 @@ import { useWindGrids } from '../lib/useWindGrid';
 import { formatDistance } from '../../shared/geo';
 import { areaFor, hasWeather } from '../../shared/wind-grid';
 import { candidates, describeDay, isIsland, siteHas, DESCRIBED_WANTS, gridDays, PREF_KEYS, PREF_LABELS, rankPicks, WANT_KEYS, WANT_LABELS, type PrefKey, type SitePick, type WantKey } from '../../shared/wheretogo';
+import './where-page.css';
 
 /* Where to go: pick a day, what you're after and the weather you want; get the best spots, each with
    which way to park for the awning. */
