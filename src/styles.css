@@ -497,6 +497,7 @@ a.item-main { color: inherit; text-decoration: none; display: block; }
 .lp-section:last-child { border-bottom: 0; }
 .lp-section .label { display: block; margin-bottom: 6px; }
 .lp-section .base-switch { width: max-content; max-width: 100%; }
+.lp-section .shade-switch { margin-top: 8px; }
 .lp-help { margin: 6px 0 0; font-size: 13.5px; color: var(--ink-2); }
 .lp-row { border-top: 1px solid var(--rule); }
 .lp-row:first-of-type { border-top: 0; }

@@ -220,6 +220,9 @@ export function MapView({ sites, closedIds, selectedId, focus, origin, onSelect,
   const [ready, setReady] = useState(false);
   const bases = useRef<BaseDef[]>(baseMaps(LINZ_API_KEY));
   const [base, setBase] = useState<string>(() => pickBase(bases.current, load<string>('base', '')));
+  // Hillshade on its own is grey relief; "Colour" lays it over the Topo map so the relief shows in colour
+  const [shadeColour, setShadeColour] = useState<boolean>(() => load<boolean>('shadeColour', false));
+  const canColourShade = bases.current.some((d) => d.id === 'hillshade') && bases.current.some((d) => d.id === 'topo');
   const [on, setOn] = useState<Record<Overlay, boolean>>(() => ({
     access: load('accessOn', false), hunting: load('huntingOn', false), tracks: load('tracksOn', false), fishing: load('fishingOn', false),
   }));
@@ -424,20 +427,25 @@ export function MapView({ sites, closedIds, selectedId, focus, origin, onSelect,
     if (!m || !ready) return;
     const apply = () => {
       const dark = isDark();
+      const colour = base === 'hillshade' && shadeColour && canColourShade;
       for (const d of bases.current) {
         const id = `base-${d.id}`;
-        m.setLayoutProperty(id, 'visibility', d.id === base ? 'visible' : 'none');
+        const shown = d.id === base || (colour && d.id === 'topo');
+        m.setLayoutProperty(id, 'visibility', shown ? 'visible' : 'none');
         m.setPaintProperty(id, 'raster-brightness-max', dark ? 0.82 : 1);
+        // Hillshade sits above Topo in the layer order, so see-through shading shows the map's colour underneath
+        if (d.id === 'hillshade') m.setPaintProperty(id, 'raster-opacity', colour ? 0.5 : 1);
       }
     };
     apply();
     save('base', base);
+    save('shadeColour', shadeColour);
     const mq = window.matchMedia?.('(prefers-color-scheme: dark)');
     const mo = new MutationObserver(apply);
     mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
     mq?.addEventListener('change', apply);
     return () => { mo.disconnect(); mq?.removeEventListener('change', apply); };
-  }, [base, ready]);
+  }, [base, shadeColour, canColourShade, ready]);
 
   /* ---------- 3D terrain ---------- */
   useEffect(() => {
@@ -714,6 +722,12 @@ export function MapView({ sites, closedIds, selectedId, focus, origin, onSelect,
               {bases.current.map((d) => <button key={d.id} aria-pressed={base === d.id} onClick={() => setBase(d.id)}>{d.label}</button>)}
               {LINZ_API_KEY && <button aria-pressed={threeD} onClick={() => setThreeD((v) => !v)}>3D</button>}
             </div>
+            {base === 'hillshade' && canColourShade && (
+              <div className="base-switch shade-switch" aria-label="Hillshade colour">
+                <button aria-pressed={!shadeColour} onClick={() => setShadeColour(false)}>Grey</button>
+                <button aria-pressed={shadeColour} onClick={() => setShadeColour(true)}>Colour</button>
+              </div>
+            )}
             <p className="lp-help">Two fingers to turn or tilt the map. Tap the compass to point north.</p>
           </div>
           <div className="lp-section">
