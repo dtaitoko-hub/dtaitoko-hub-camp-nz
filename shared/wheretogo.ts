@@ -193,10 +193,30 @@ export interface PickOptions {
   gridFor: (site: Site) => WindGrid | null;
 }
 
-/** Sites that have everything wanted and are close enough: the ones worth fetching weather for. */
+/* Islands with no road to the mainland: you need a ferry or boat, so they're never "drive in" from home, and
+   straight-line distance makes them look closer than they are. Boxes cover the big ones; the name or place
+   catches the rest (Motutapu Island, Kapiti Island…). Rough boxes, kept clear of the mainland coast. */
+const ISLAND_BOXES: [number, number, number, number][] = [
+  // [south, west, north, east]
+  [-36.36, 175.25, -35.98, 175.56], // Great Barrier Island / Aotea
+  [-36.86, 174.92, -36.76, 175.19], // Waiheke
+  [-36.45, 174.79, -36.39, 174.87], // Kawau
+  [-47.35, 167.35, -46.65, 168.35], // Rakiura / Stewart Island
+  [-44.45, -176.95, -43.65, -176.1], // Chatham Islands
+  [-40.96, 173.72, -40.73, 173.98], // Rangitoto ki te Tonga / D'Urville
+];
+
+export function isIsland(site: Pick<Site, 'lat' | 'lon' | 'name' | 'place'>): boolean {
+  if (ISLAND_BOXES.some(([s, w, n, e]) => site.lat >= s && site.lat <= n && site.lon >= w && site.lon <= e)) return true;
+  // "Island" as a word, but not "Islands" (Bay of Islands) or the suburb "Island Bay"; Aotea and Rakiura by name.
+  return /\bisland\b(?! bay)|\baotea\b|\brakiura\b/i.test(`${site.name} ${site.place ?? ''}`);
+}
+
+/** Sites that have everything wanted and are close enough: the ones worth fetching weather for.
+    Wanting drive in leaves out islands, which need a ferry or boat first. */
 export function candidates(sites: Site[], o: Pick<PickOptions, 'wants' | 'from' | 'maxKm'>): { site: Site; km: number | null }[] {
   return sites
-    .filter((s) => s.status !== 'closed' && o.wants.every((w) => siteHas(s, w)))
+    .filter((s) => s.status !== 'closed' && o.wants.every((w) => siteHas(s, w)) && !(o.wants.includes('driveIn') && isIsland(s)))
     .map((site) => ({ site, km: o.from ? distanceKm(o.from.lat, o.from.lon, site.lat, site.lon) : null }))
     .filter((r) => o.maxKm == null || r.km == null || r.km <= o.maxKm);
 }

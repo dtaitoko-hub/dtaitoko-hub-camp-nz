@@ -94,6 +94,9 @@ export function CreditsPage() {
         Base maps from <a href="https://basemaps.linz.govt.nz/" target="_blank" rel="noreferrer">LINZ Basemaps</a>, Toitū Te Whenua LINZ, Creative Commons
         Attribution 4.0: NZ Topo maps, aerial photos, hillshade and 3D terrain (from the NZ elevation model).
       </p>
+      <p>
+        Town names for “Choose a town” from <a href="https://www.geonames.org/" target="_blank" rel="noreferrer">GeoNames</a>, Creative Commons Attribution 4.0.
+      </p>
 
       <h2>Council freedom camping</h2>
       <p>
