@@ -9,6 +9,7 @@ import type { Facilities, Site, WeatherResponse } from '../../shared/types';
 import { SiteWind } from '../components/SiteWind';
 import { SiteAwning } from '../components/Awning';
 import { SiteSun } from '../components/Sun';
+import './site-page.css';
 
 function directionsUrl(s: Site): string {
   const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
