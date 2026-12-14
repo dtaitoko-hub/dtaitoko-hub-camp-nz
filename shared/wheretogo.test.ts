@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { awningAdvice, candidates, dayWeather, describeDay, gridDays, rankPicks, siteHas, weatherScore, windWord, type DayWeather } from './wheretogo.js';
+import { awningAdvice, candidates, isIsland, dayWeather, describeDay, gridDays, rankPicks, siteHas, weatherScore, windWord, type DayWeather } from './wheretogo.js';
 import { readBatch, WIND_HOURS, type WindGrid } from './wind-grid.js';
 import type { Facilities, Site } from './types.js';
 
@@ -155,5 +155,21 @@ describe('awning parking', () => {
     const a = awningAdvice(-40.62, 175.28, base({ gustMax: 30, afternoonWind: 18, afternoonFrom: 290 }));
     expect(a.windRelation).toBe('behind');
     expect(a.lines[2]).toMatch(/the van takes it\.$/);
+  });
+});
+
+describe('islands', () => {
+  const at = (name: string, place: string | null, lat: number, lon: number) => ({ name, place, lat, lon });
+  it('knows the big islands by where they are, and the rest by name', () => {
+    expect(isIsland(at('Whangapoua Campsite', 'Great Barrier Island/Aotea', -36.14, 175.42))).toBe(true);
+    expect(isIsland(at('Some Campsite', null, -36.14, 175.42))).toBe(true);
+    expect(isIsland(at('Mason Bay Campsite', 'Rakiura', -46.92, 167.78))).toBe(true);
+    expect(isIsland(at('Home Bay, Motutapu Island Campsite', 'Auckland', -36.77, 174.92))).toBe(true);
+  });
+  it('leaves the mainland alone, including Bay of Islands and Island Bay', () => {
+    expect(isIsland(at('Port Jackson Campsite', 'Northern Coromandel', -36.48, 175.34))).toBe(false);
+    expect(isIsland(at('Russell Forest Campsite', 'Bay of Islands', -35.35, 174.2))).toBe(false);
+    expect(isIsland(at('Owhiro Bay', 'Island Bay, Wellington', -41.34, 174.77))).toBe(false);
+    expect(isIsland(at('Totara Flats Hut', 'Tararua Forest Park', -41.08, 175.4))).toBe(false);
   });
 });
