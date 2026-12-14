@@ -8,19 +8,26 @@ export interface AccessLayer {
   group: string;
   /** large areas shown from zoom 10; narrow strips and paper roads from zoom 12 */
   tier: 'area' | 'fine';
+  /** also drawn, simplified and big pieces only, on the zoomed-out whole-country view */
+  overview?: boolean;
 }
 
 export const ACCESS_LAYERS: AccessLayer[] = [
-  { id: 4, group: 'Conservation land', tier: 'area' },
-  { id: 3, group: 'Reserve', tier: 'area' },
-  { id: 5, group: 'Council park or reserve', tier: 'area' },
+  { id: 4, group: 'Conservation land', tier: 'area', overview: true },
+  { id: 3, group: 'Reserve', tier: 'area', overview: true },
+  { id: 5, group: 'Council park or reserve', tier: 'area', overview: true },
   { id: 6, group: 'Other public access', tier: 'area' },
   { id: 2, group: 'Easement or strip', tier: 'fine' },
   { id: 1, group: 'Legal road', tier: 'fine' },
 ];
 
 /** Tile zoom used to fetch each tier, so tiles are shared between users and cache well. */
-export const TIER_ZOOM = { area: 10, fine: 12 } as const;
+export const TIER_ZOOM = { area: 10, fine: 12, overview: 7 } as const;
+export type AccessTier = keyof typeof TIER_ZOOM;
+/** The zoomed-out overview is shown from this map zoom until the area tier takes over. */
+export const OVERVIEW_MIN_ZOOM = 6;
+/** Overview keeps pieces bigger than this (Shape__Area, web-mercator square metres: about 55 ha in NZ). */
+export const OVERVIEW_MIN_AREA = 1000000;
 
 const NOTES: Record<string, string> = {
   'Unformed Legal Road Parcel':
