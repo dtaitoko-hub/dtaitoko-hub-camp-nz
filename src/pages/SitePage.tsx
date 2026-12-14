@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Link } from 'wouter';
 import { useApp } from '../lib/store';
 import { LINKS } from '../config';
@@ -63,6 +63,8 @@ export function SitePage({ id }: { id: string }) {
   const siteAlerts = alerts[site.id] ?? [];
   const closed = isClosedNow(site, siteAlerts);
   const km = origin ? distanceKm(origin.lat, origin.lon, site.lat, site.lon) : null;
+  // Van advice (awning parking, which side to open it, solar panels) only where you can drive in.
+  const driveIn = site.kind !== 'hut' && site.access.some((a) => a === 'Car' || a === 'Campervan' || a === 'Caravan');
 
   return (
     <div className="wrap">
@@ -115,14 +117,9 @@ export function SitePage({ id }: { id: string }) {
         {site.bookable && <a className="btn btn-link" style={{ gridColumn: '1 / -1' }} href={LINKS.docBookings} target="_blank" rel="noreferrer">Book with DOC</a>}
         <Link className="btn btn-link" style={{ gridColumn: '1 / -1' }} href={`/heading?site=${encodeURIComponent(site.id)}`}>Heading here? Tell someone</Link>
       </div>
-      {site.kind === 'hut' || site.access.every((a) => a !== 'Car' && a !== 'Campervan' && a !== 'Caravan') ? (
+      {!driveIn ? (
         <p className="muted" style={{ fontSize: 14.5 }}>Directions go to the spot itself. Most huts and backcountry sites are a walk, boat or bike ride from the nearest road: check the DOC page for the route.</p>
       ) : null}
-
-      <Weather site={site} />
-      <SiteWind lat={site.lat} lon={site.lon} />
-      {site.kind !== 'hut' && site.access.some((a) => a === 'Car' || a === 'Campervan' || a === 'Caravan') && <SiteAwning lat={site.lat} lon={site.lon} />}
-      <SiteSun lat={site.lat} lon={site.lon} />
 
       {site.intro && <p style={{ fontSize: 18, marginTop: 14 }}>{site.intro}</p>}
 
@@ -159,7 +156,32 @@ export function SitePage({ id }: { id: string }) {
         )}
       </section>
 
+      <Weather site={site} />
+      <Fold title="Wind, hour by hour">
+        <SiteWind lat={site.lat} lon={site.lon} />
+      </Fold>
+      {driveIn && (
+        <Fold title="Parking for your awning">
+          <SiteAwning lat={site.lat} lon={site.lon} />
+        </Fold>
+      )}
+      <Fold title={driveIn ? 'Sun and solar panel' : 'Sunrise and sunset'}>
+        <SiteSun lat={site.lat} lon={site.lon} vehicle={driveIn} />
+      </Fold>
+
     </div>
+  );
+}
+
+/** A section that opens on a tap, so fees and facilities aren't pushed three screens down. Its content
+    (and any forecast it loads) is only built once it's opened. */
+function Fold({ title, children }: { title: string; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <details className="fold" onToggle={(e) => setOpen((e.currentTarget as HTMLDetailsElement).open)}>
+      <summary><span className="fold-title">{title}</span><span className="fold-hint" aria-hidden="true">{open ? 'Hide' : 'Show'}</span></summary>
+      {open && <div className="fold-body">{children}</div>}
+    </details>
   );
 }
 

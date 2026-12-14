@@ -101,7 +101,7 @@ export function SunCompass({ day, lat, lon, now, onMap = false }: { day: SunDay;
 const PANEL_SIZES = [50, 100, 150, 200, 300, 400];
 
 /** Rise and set, sun now, usable hours and solar panel advice for a place and day. */
-export function SunFacts({ lat, lon, date, day, now, compact = false }: { lat: number; lon: number; date: string; day: SunDay; now: SunPosition | null; compact?: boolean }) {
+export function SunFacts({ lat, lon, date, day, now, compact = false, vehicle = true }: { lat: number; lon: number; date: string; day: SunDay; now: SunPosition | null; compact?: boolean; vehicle?: boolean }) {
   const [watts, setWatts] = useState<number>(() => load('panelWatts', 100));
   const { weather, failed } = useWeather(Math.round(lat * 100) / 100, Math.round(lon * 100) / 100);
   const panel = useMemo(() => bestPanel(day, lat, lon), [day, lat, lon]);
@@ -135,8 +135,9 @@ export function SunFacts({ lat, lon, date, day, now, compact = false }: { lat: n
         {now && <><dt>Sun now</dt><dd>{Math.round(now.elevation)}° up, {compassName(now.azimuth)} ({deg(now.azimuth)})</dd></>}
         <dt>Highest</dt><dd>{Math.round(day.noonElevation)}° up in the north at {nzClock(day.solarNoon)}</dd>
         <dt>Sun hours</dt><dd>{hm(day.daylightHours)} of daylight; {hm(day.usableHours)} with the sun above {USABLE_SUN_ELEVATION}°</dd>
-        <dt>Afternoon</dt><dd>At {nzClock(new Date(day.solarNoon.getTime() + 3 * 3600e3))} the sun is {Math.round(afternoon.elevation)}° up in the {compassName(afternoon.azimuth)}. For afternoon shade, open the awning on the van’s {compassName((afternoon.azimuth + 180) % 360)} side so the van blocks it.</dd>
+        {vehicle && <><dt>Afternoon</dt><dd>At {nzClock(new Date(day.solarNoon.getTime() + 3 * 3600e3))} the sun is {Math.round(afternoon.elevation)}° up in the {compassName(afternoon.azimuth)}. For afternoon shade, open the awning on the van’s {compassName((afternoon.azimuth + 180) % 360)} side so the van blocks it.</dd></>}
       </dl>
+      {vehicle && <>
       <h3 className="sun-sub">Solar panel</h3>
       <p>Face it <b>true north</b>. A phone compass on magnetic north reads about <b>{360 - offset}°</b> for that ({offset}° left of its N).</p>
       <p>Tilt it <b>{panel.tilt}°</b> up from flat for {date === todayNZ() ? 'today' : 'this day'}. Left in place all year, about {panel.yearRoundTilt}°.</p>
@@ -155,23 +156,24 @@ export function SunFacts({ lat, lon, date, day, now, compact = false }: { lat: n
           : <>Loading cloud forecast… </>}
         Assumes {Math.round(0.75 * 100)}% of the panel’s rating reaches the battery and a flat horizon: hills and trees shorten the day.
       </p>
+      </>}
     </div>
   );
 }
 
 /** Site page section: sun path, facts and panel advice, for a chosen day. */
-export function SiteSun({ lat, lon }: { lat: number; lon: number }) {
+export function SiteSun({ lat, lon, vehicle = true }: { lat: number; lon: number; vehicle?: boolean }) {
   const [date, setDate] = useState(todayNZ);
   const day = useMemo(() => sunDay(date, lat, lon), [date, lat, lon]);
   const now = useSunNow(date, lat, lon);
   return (
     <section className="section site-sun" aria-labelledby="sun-h">
-      <h2 id="sun-h">Sun and solar</h2>
+      <h2 id="sun-h">{vehicle ? 'Sun and solar' : 'Sun'}</h2>
       <DateStepper date={date} onChange={setDate} />
       {day ? (
         <div className="sun-layout">
           <SunCompass day={day} lat={lat} lon={lon} now={now} />
-          <SunFacts lat={lat} lon={lon} date={date} day={day} now={now} />
+          <SunFacts lat={lat} lon={lon} date={date} day={day} now={now} vehicle={vehicle} />
         </div>
       ) : <p className="muted">No sunrise or sunset that day.</p>}
     </section>
