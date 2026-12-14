@@ -123,7 +123,7 @@ export function Home() {
 
   return (
     <>
-      <div className="controls" ref={controls}>
+      <div className={'controls' + (view === 'map' ? ' map-mode' : '')} ref={controls}>
         <div className="wrap">
           <ViewSwitch current={view} onShow={show} />
           <div className="bar">
