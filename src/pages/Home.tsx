@@ -42,7 +42,7 @@ export function Home() {
       const shell = document.querySelector<HTMLElement>('.map-shell');
       if (!shell) return;
       const top = shell.getBoundingClientRect().top + window.scrollY;
-      document.documentElement.style.setProperty('--map-top', `${Math.round(top)}px`);
+      document.documentElement.style.setProperty('--map-top', `${Math.ceil(top)}px`); // round up: a fraction of a pixel left the page scrolling
     };
     set();
     const ro = new ResizeObserver(set);
@@ -123,7 +123,7 @@ export function Home() {
 
   return (
     <>
-      <div className="controls" ref={controls}>
+      <div className={'controls' + (view === 'map' ? ' map-mode' : '')} ref={controls}>
         <div className="wrap">
           <ViewSwitch current={view} onShow={show} />
           <div className="bar">

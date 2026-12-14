@@ -645,3 +645,24 @@ a.item-main { color: inherit; text-decoration: none; display: block; }
 .lp-zoom { margin: 0 0 6px; padding: 4px 8px; border-left: 3px solid var(--ink); background: var(--paper-2); color: var(--ink); }
 /* Never let anything push the page sideways: a sideways scroll cut off the Layers panel's left edge. */
 html, body { overflow-x: clip; }
+
+/* ===== Phone layout pass (Dec 2026) ===== */
+/* One slim header row on every screen: name on the left, Install and theme on the right. */
+.top { border-bottom: 3px double var(--ink); padding: 2px 0 1px; }
+.top-title { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.top-title .label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.top-title .slim-title { font-size: 22px; flex: none; }
+.top-actions { display: flex; gap: 4px; flex: none; }
+/* Map view on a phone: the quick chips move out of the way (they're all in Filters too), so the map gets the room. */
+@media (max-width: 759px) {
+  .controls.map-mode .chips { display: none; }
+  .controls.map-mode .bar { padding: 6px 0; }
+  /* Layers panel: a half-height sheet from the bottom, so the map and its buttons stay in sight above it. */
+  .layers-panel { max-height: 58%; padding-bottom: 0; }
+}
+.lp-done { position: sticky; bottom: 0; width: 100%; margin: 4px 0 0; min-height: 48px; }
+@media (min-width: 760px) { .lp-done { display: none; } }
+/* Map notices sit at the top left, clear of the pins and the card at the bottom where your thumb is. */
+.map-hint.top { top: 15px; bottom: auto; left: 15px; transform: none; max-width: calc(100% - 90px); text-align: left; }
+.here-dot { background: #2f7de1; }
+.map-icon svg.finding { animation: live-pulse 1s infinite; }

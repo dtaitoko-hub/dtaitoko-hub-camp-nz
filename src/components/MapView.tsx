@@ -233,6 +233,45 @@ export function MapView({ sites, closedIds, selectedId, focus, origin, onSelect,
   const [bearing, setBearing] = useState(0);
   const [zoom, setZoom] = useState(5);
   const [panel, setPanel] = useState(false);
+  // "Show where I am": a live dot at your GPS fix, and the map flies there. Separate from the sort-from
+  // location (which can be a town), so tapping it never re-sorts the list.
+  const [here, setHere] = useState<{ state: 'off' | 'finding' | 'on'; msg?: string }>({ state: 'off' });
+  const hereMarker = useRef<Marker | null>(null);
+  const hereTimer = useRef<number | undefined>(undefined);
+  const touch = typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: coarse)').matches;
+  const showHere = () => {
+    const say = (msg: string) => {
+      setHere((h) => ({ ...h, msg }));
+      window.clearTimeout(hereTimer.current);
+      hereTimer.current = window.setTimeout(() => setHere((h) => ({ ...h, msg: undefined })), 5000);
+    };
+    if (!navigator.geolocation) { say('This browser can’t find your location.'); return; }
+    setHere((h) => ({ ...h, state: 'finding', msg: undefined }));
+    navigator.geolocation.getCurrentPosition(
+      (p) => {
+        const m = map.current;
+        const { latitude: lat, longitude: lon, accuracy } = p.coords;
+        if (m) {
+          if (!hereMarker.current) {
+            const dot = document.createElement('div');
+            dot.className = 'you-dot here-dot';
+            dot.setAttribute('aria-label', 'You are here');
+            hereMarker.current = new Marker({ element: dot });
+          }
+          hereMarker.current.setLngLat([lon, lat]).addTo(m);
+          m.flyTo({ center: [lon, lat], zoom: Math.max(m.getZoom(), accuracy > 2000 ? 10 : 13), duration: 800 });
+        }
+        setHere({ state: 'on' });
+        if (accuracy > 2000) say('That’s only a rough guess of where you are (no GPS fix yet).');
+      },
+      (e) => {
+        setHere((h) => ({ ...h, state: hereMarker.current ? 'on' : 'off' }));
+        say(e.code === e.PERMISSION_DENIED ? 'Location is turned off for this site. Turn it on in your browser settings.' : 'Couldn’t find you. Try again outside or with signal.');
+      },
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 30000 },
+    );
+  };
+  useEffect(() => () => { window.clearTimeout(hereTimer.current); hereMarker.current?.remove(); }, []);
   const [note, setNote] = useState<Note | null>(null);
   const tapPin = useRef<Marker | null>(null);
   const youMarker = useRef<Marker | null>(null);
@@ -697,6 +736,12 @@ export function MapView({ sites, closedIds, selectedId, focus, origin, onSelect,
         {LINZ_API_KEY && (
           <button className={'map-icon text' + (threeD ? ' on' : '')} aria-pressed={threeD} onClick={() => setThreeD((v) => !v)} aria-label="3D terrain">3D</button>
         )}
+        <button className={'map-icon' + (here.state === 'on' ? ' active' : '')} onClick={showHere} aria-label="Show where I am" title="Show where I am" disabled={here.state === 'finding'}>
+          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" className={here.state === 'finding' ? 'finding' : undefined}>
+            <circle cx="12" cy="12" r="7" fill="none" stroke="currentColor" strokeWidth="2" /><circle cx="12" cy="12" r="3" fill="currentColor" />
+            <path d="M12 1v4M12 19v4M1 12h4M19 12h4" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+          </svg>
+        </button>
         <button className="map-icon" onClick={() => map.current?.resetNorthPitch({ duration: 500 })} aria-label="Point the map north" title="North up">
           <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" style={{ transform: `rotate(${-bearing}deg)` }}>
             <path d="M12 2.5 16 12h-8z" fill="#c0262d" /><path d="M12 21.5 8 12h8z" fill="currentColor" opacity="0.55" />
@@ -711,7 +756,8 @@ export function MapView({ sites, closedIds, selectedId, focus, origin, onSelect,
         </div>
       )}
 
-      {hint && !note && !card && !panel && <div className="map-hint">{hint}</div>}
+      {here.msg && !panel && <div className="map-hint top" role="status">{here.msg}</div>}
+      {hint && !here.msg && !note && !card && !panel && <div className={'map-hint' + (wind || sun ? '' : ' top')}>{hint}</div>}
 
       {panel && (
         <div className="layers-panel" role="dialog" aria-label="Map layers">
@@ -728,7 +774,7 @@ export function MapView({ sites, closedIds, selectedId, focus, origin, onSelect,
                 <button aria-pressed={shadeColour} onClick={() => setShadeColour(true)}>Colour</button>
               </div>
             )}
-            <p className="lp-help">Two fingers to turn or tilt the map. Tap the compass to point north.</p>
+            <p className="lp-help">{touch ? 'Two fingers to turn or tilt the map.' : 'Right-click and drag (or Ctrl and drag) to turn or tilt the map.'} {touch ? 'Tap' : 'Click'} the compass to point north.</p>
           </div>
           <div className="lp-section">
             <span className="label">Show on the map</span>
@@ -762,6 +808,7 @@ export function MapView({ sites, closedIds, selectedId, focus, origin, onSelect,
             <span className="key"><i className="sym-free" />Council freedom camping</span>
             <span className="key"><i className="sym-closed" />Closed</span>
           </div>
+          <button className="btn on lp-done" onClick={() => setPanel(false)}>Done</button>
         </div>
       )}
 
