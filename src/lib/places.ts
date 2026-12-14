@@ -1,6 +1,10 @@
 // Towns for "sort from a place" when the user doesn't share their location.
 // Coordinates are town centres, to two decimals (about 1 km), which is plenty for "nearest first".
 
+import { NZ_TOWNS } from './nz-towns';
+import { fold } from '../../shared/filters';
+import { distanceKm } from '../../shared/geo';
+
 export interface Place { name: string; lat: number; lon: number }
 
 export const TOWNS: Place[] = [
@@ -95,3 +99,32 @@ export const TOWNS: Place[] = [
   { name: 'Bluff', lat: -46.6, lon: 168.33 },
   { name: 'Oban (Stewart Island)', lat: -46.9, lon: 168.13 },
 ];
+
+/* ---------- search over every NZ town, not just the list above ---------- */
+
+export interface PlaceMatch extends Place { region?: string }
+
+let all: (PlaceMatch & { key: string })[] | null = null;
+function allPlaces() {
+  if (all) return all;
+  const ours = TOWNS.map((t) => ({ ...t, key: fold(t.name) }));
+  // GeoNames spells without macrons; skip its copy of a town we already have.
+  const more = NZ_TOWNS
+    .map(([name, lat, lon, region]) => ({ name, lat, lon, region: region || undefined, key: fold(name) }))
+    .filter((g) => !ours.some((t) => t.key === g.key && distanceKm(t.lat, t.lon, g.lat, g.lon) < 15));
+  for (const t of ours) {
+    const g = NZ_TOWNS.find(([n]) => fold(n) === t.key);
+    if (g?.[3]) (t as PlaceMatch).region = g[3];
+  }
+  return (all = [...ours, ...more]);
+}
+
+/** Towns matching what's typed: names that start with it first, then names that contain it. */
+export function searchPlaces(text: string, max = 8): PlaceMatch[] {
+  const q = fold(text.trim());
+  if (!q) return [];
+  const list = allPlaces();
+  const starts = list.filter((p) => p.key.startsWith(q) || p.key.includes(' ' + q));
+  const rest = list.filter((p) => !starts.includes(p) && p.key.includes(q));
+  return [...starts, ...rest].slice(0, max).map(({ key: _k, ...p }) => p);
+}

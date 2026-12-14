@@ -5,8 +5,8 @@ const MapView = lazy(() => import('../components/MapView').then((m) => ({ defaul
 import { useApp } from '../lib/store';
 import { ViewSwitch } from '../components/ViewSwitch';
 import { FlagIcon, MySpots, SpotCard, SpotSheet, type Sheet } from '../components/Spots';
-import { TOWNS } from '../lib/places';
-import { applyFilters, EMPTY_FILTERS, FILTER_KEYS, FILTER_LABELS, fold, hasActiveFilters, isClosedNow, regionsOf, sortByDistance, type FilterKey } from '../../shared/filters';
+import { searchPlaces } from '../lib/places';
+import { applyFilters, EMPTY_FILTERS, FILTER_KEYS, FILTER_LABELS, hasActiveFilters, isClosedNow, regionsOf, sortByDistance, type FilterKey } from '../../shared/filters';
 import { formatDistance } from '../../shared/geo';
 import type { Site } from '../../shared/types';
 
@@ -385,10 +385,7 @@ export function WhereFrom() {
   const { origin, gps, useGps, setPlace } = useApp();
   const [picking, setPicking] = useState(false);
   const [text, setText] = useState('');
-  const matches = useMemo(() => {
-    const q = fold(text.trim());
-    return q ? TOWNS.filter((t) => fold(t.name).includes(q)).slice(0, 6) : [];
-  }, [text]);
+  const matches = useMemo(() => searchPlaces(text), [text]);
 
   return (
     <div className="where">
@@ -406,15 +403,15 @@ export function WhereFrom() {
           <input id="town" className="search" style={{ width: '100%' }} placeholder="Type a town, e.g. Levin" value={text} onChange={(e) => setText(e.target.value)} autoFocus autoComplete="off" />
           {matches.map((t) => (
             <button
-              key={t.name}
+              key={t.name + t.lat + t.lon}
               className="tick"
               style={{ width: '100%', background: 'none', border: 0, borderBottom: '1px solid var(--rule)', textAlign: 'left' }}
               onClick={() => { setPlace({ lat: t.lat, lon: t.lon, label: t.name, source: 'place' }); setPicking(false); setText(''); }}
             >
-              {t.name}
+              {t.name}{t.region && <span className="muted"> · {t.region}</span>}
             </button>
           ))}
-          {text.trim() && !matches.length && <p className="muted" style={{ margin: '6px 0' }}>No town by that name in our list. Try a nearby larger town.</p>}
+          {text.trim() && !matches.length && <p className="muted" style={{ margin: '6px 0' }}>No NZ town by that name. Check the spelling, or try a nearby town.</p>}
         </div>
       )}
     </div>
