@@ -1,0 +1,11 @@
+/* Site page: wind, awning and sun open on a tap, under fees and facilities */
+.fold { border-top: 2px solid var(--ink); margin-top: 18px; }
+.fold summary { list-style: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; cursor: pointer; }
+.fold summary::-webkit-details-marker { display: none; }
+.fold-title { font-family: var(--font-map); font-weight: 700; font-size: 20px; letter-spacing: 0.08em; text-transform: uppercase; }
+.fold-hint { flex: none; font-family: var(--font-label); font-weight: 700; font-size: 13px; color: var(--brand); text-decoration: underline; }
+.fold-hint::after { content: ' ▾'; text-decoration: none; }
+.fold[open] .fold-hint::after { content: ' ▴'; }
+/* The summary already names the section, so its own heading stays for screen readers only. */
+.fold-body > .section { margin-top: 0; border-top: 0; padding-top: 0; }
+.fold-body > .section > h2:first-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
