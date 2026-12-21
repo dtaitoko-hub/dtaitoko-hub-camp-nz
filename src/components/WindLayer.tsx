@@ -30,6 +30,9 @@ export function WindLayer({ map, visible, here, beforeLayer }: Props) {
   const [arrows, setArrows] = useState<boolean>(() => load('windArrows', false));
   const [hour, setHour] = useState<number | null>(null);
   const [playing, setPlaying] = useState(false);
+  // Folded by default: one line with Wind/Gust, play and the time. Open it for the slider and colour key.
+  const [open, setOpen] = useState<boolean>(() => load('windOpen', false));
+  useEffect(() => { save('windOpen', open); }, [open]);
   const renderer = useRef<WindRenderer | null>(null);
   const overview = useWindGrid(OVERVIEW_AREA);
   const regional = useWindGrid(area);
@@ -112,7 +115,12 @@ export function WindLayer({ map, visible, here, beforeLayer }: Props) {
             : <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor" /></svg>}
         </button>
         <span className="wb-time num" aria-live="off">{time ? stamp(time) : loading ? 'Loading…' : ' '}</span>
+        <button type="button" className="wb-btn wb-fold" aria-expanded={open} onClick={() => setOpen((v) => !v)}
+          aria-label={open ? 'Hide the time slider and colour key' : 'Show the time slider and colour key'}>
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style={{ transform: open ? 'rotate(180deg)' : undefined }}><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
+        </button>
       </div>
+      {open && <>
       <label className="wb-slider">
         <span className="sr-only">Forecast hour</span>
         <input type="range" min={0} max={Math.max(0, hours - 1)} step={1} value={h} disabled={!grid}
@@ -139,6 +147,7 @@ export function WindLayer({ map, visible, here, beforeLayer }: Props) {
           <a className="wb-credit" href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo</a>
         </div>
       </div>
+      </>}
       <p className="wb-status" role="status" title={windArea(area)?.name ?? 'New Zealand'}>
         {failed ? <>Wind forecast unavailable. You may be offline. <button type="button" className="linkish" onClick={() => { overview.retry(); regional.retry(); }}>Retry</button></>
           : here && readout ? <><b>{here.name}:</b> {Math.round(readout.wind)} {unit}{readout.gust != null ? `, gusts ${Math.round(readout.gust)}` : ''}, from {compassName(readout.direction)}</>
