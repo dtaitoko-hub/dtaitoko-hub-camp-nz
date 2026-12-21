@@ -233,6 +233,14 @@ export function MapView({ sites, closedIds, selectedId, focus, origin, onSelect,
   const [bearing, setBearing] = useState(0);
   const [zoom, setZoom] = useState(5);
   const [panel, setPanel] = useState(false);
+  // Map only: the app's header, tabs and search step aside so the map fills the screen.
+  const [mapOnly, setMapOnly] = useState(false);
+  useEffect(() => {
+    const root = document.documentElement;
+    root.classList.toggle('map-only', mapOnly && visible);
+    window.dispatchEvent(new Event('resize')); // the map and the page measure their new size
+    return () => root.classList.remove('map-only');
+  }, [mapOnly, visible]);
   // "Show where I am": a live dot at your GPS fix, and the map flies there. Separate from the sort-from
   // location (which can be a town), so tapping it never re-sorts the list.
   const [here, setHere] = useState<{ state: 'off' | 'finding' | 'on'; msg?: string }>({ state: 'off' });
@@ -714,7 +722,6 @@ export function MapView({ sites, closedIds, selectedId, focus, origin, onSelect,
   };
 
   const toggle = (k: Overlay) => setOn((o) => ({ ...o, [k]: !o[k] }));
-  const activeCount = Object.values(on).filter(Boolean).length;
   const picked = selectedId ? sites.find((s) => s.id === selectedId) ?? null : null;
   const hint =
     on.access && zoom < OVERVIEW_MIN_ZOOM ? 'Zoom in to see public access land.'
@@ -729,19 +736,13 @@ export function MapView({ sites, closedIds, selectedId, focus, origin, onSelect,
 
       <div className="map-tools">
         {tools}
-        <button className={'map-icon' + (activeCount ? ' active' : '')} onClick={() => setPanel((v) => !v)} aria-expanded={panel} aria-label="Map layers">
+        <button className={'map-icon' + (mapOnly ? ' on' : '')} aria-pressed={mapOnly} onClick={() => setMapOnly((v) => !v)} aria-label={mapOnly ? 'Show the search and tabs again' : 'Map only'} title={mapOnly ? 'Exit map only' : 'Map only'}>
+          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            {mapOnly ? <path d="M9 3v6H3M15 3v6h6M9 21v-6H3M15 21v-6h6" /> : <path d="M3 9V3h6M21 9V3h-6M3 15v6h6M21 15v6h-6" />}
+          </svg>
+        </button>
+        <button className={'map-icon' + (panel ? ' on' : '')} onClick={() => setPanel((v) => !v)} aria-expanded={panel} aria-label="Map style and key" title="Map style and key">
           <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 3 2 8l10 5 10-5-10-5zm-7.6 8.8L2 13l10 5 10-5-2.4-1.2L12 15.6 4.4 11.8zm0 4.9L2 18l10 5 10-5-2.4-1.3L12 20.5l-7.6-3.8z" fill="currentColor" /></svg>
-          {activeCount > 0 && <span className="badge">{activeCount}</span>}
-        </button>
-        <button className={'map-icon' + (wind ? ' on' : '')} aria-pressed={wind} onClick={() => setWind((v) => !v)} aria-label="Wind forecast" title="Wind forecast">
-          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-            <path d="M3 8h10a3 3 0 1 0-3-3M3 12h15a3 3 0 1 1-3 3M3 16h8" />
-          </svg>
-        </button>
-        <button className={'map-icon' + (sun ? ' on' : '')} aria-pressed={sun} onClick={() => setSun((v) => !v)} aria-label="Sun path" title="Sun path">
-          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-            <circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
-          </svg>
         </button>
         {LINZ_API_KEY && (
           <button className={'map-icon text' + (threeD ? ' on' : '')} aria-pressed={threeD} onClick={() => setThreeD((v) => !v)} aria-label="3D terrain">3D</button>
@@ -769,8 +770,19 @@ export function MapView({ sites, closedIds, selectedId, focus, origin, onSelect,
       {here.msg && !panel && <div className="map-hint top" role="status">{here.msg}</div>}
       {hint && !here.msg && !note && !card && !panel && <div className={'map-hint' + (wind || sun ? '' : ' top')}>{hint}</div>}
 
+      {!note && !panel && !card && (
+        <div className="layer-strip" role="group" aria-label="Show on the map">
+          <StripBtn label="Access" title="Can I go here? Public access land" on={on.access} onClick={() => toggle('access')} />
+          <StripBtn label="Hunting" on={on.hunting} onClick={() => toggle('hunting')} />
+          <StripBtn label="Tracks" on={on.tracks} onClick={() => toggle('tracks')} />
+          <StripBtn label="Fishing" on={on.fishing} onClick={() => toggle('fishing')} />
+          <StripBtn label="Wind" on={wind} onClick={() => setWind((v) => !v)} />
+          <StripBtn label="Sun" title="Sun path" on={sun} onClick={() => setSun((v) => !v)} />
+        </div>
+      )}
+
       {panel && (
-        <div className="layers-panel" role="dialog" aria-label="Map layers">
+        <div className="layers-panel" role="dialog" aria-label="Map style and key">
           <button className="close" aria-label="Close" onClick={() => setPanel(false)}>×</button>
           <div className="lp-section">
             <span className="label">Map</span>
@@ -787,24 +799,27 @@ export function MapView({ sites, closedIds, selectedId, focus, origin, onSelect,
             <p className="lp-help">{touch ? 'Two fingers to turn or tilt the map.' : 'Right-click and drag (or Ctrl and drag) to turn or tilt the map.'} {touch ? 'Tap' : 'Click'} the compass to point north.</p>
           </div>
           <div className="lp-section">
-            <span className="label">Show on the map</span>
+            <span className="label">Key</span>
             {hint && <p className="lp-help lp-zoom" role="status">{hint}</p>}
-            <LayerRow label="Can I go here?" sub="Public access land, paper roads, strips" on={on.access} onClick={() => toggle('access')}>
+            {on.access && <KeyRow label="Access">
               <Key c={ACCESS_COLOURS.conservation} t="Conservation" /><Key c={ACCESS_COLOURS.reserve} t="Reserve" /><Key c={ACCESS_COLOURS.council} t="Council park" />
               <Key c={ACCESS_COLOURS.conservation} t="Marginal strip" line /><Key c={ACCESS_COLOURS.easement} t="Esplanade/easement" line />
               <Key c={ACCESS_COLOURS.paperRoad} t="Paper road" line dashed /><Key c={ACCESS_COLOURS.noCamping} t="No camping" />
-            </LayerRow>
-            <LayerRow label="Hunting" sub="DOC recreational hunting areas" on={on.hunting} onClick={() => toggle('hunting')}>
+            </KeyRow>}
+            {on.hunting && <KeyRow label="Hunting">
               <Key c={HUNT_COLOURS.permitted} t="With permit" /><Key c={HUNT_COLOURS.permitted} t="Roar/ballot" dotted />
               <Key c={HUNT_COLOURS.restricted} t="Restricted" dashed /><Key c={HUNT_COLOURS.prohibited} t="No hunting" />
-            </LayerRow>
-            <LayerRow label="Tracks" sub="DOC tracks; tap one for details" on={on.tracks} onClick={() => toggle('tracks')}>
-              <span className="key"><i className="sym-track" />Open</span><Key c={PIN_CLOSED} t="Closed" line dashed />
-            </LayerRow>
-            <LayerRow label="Fishing" sub="Marine reserves, Taupō Fishery, rules" on={on.fishing} onClick={() => toggle('fishing')}>
+            </KeyRow>}
+            {on.tracks && <KeyRow label="Tracks">
+              <span className="key"><i className="sym-track" />Open</span><Key c={PIN_CLOSED} t="Closed" line dashed /><span className="key">Tap a track for details</span>
+            </KeyRow>}
+            {on.fishing && <KeyRow label="Fishing">
               <Key c={FISH_COLOURS.reserve} t="Marine reserve: no fishing" /><Key c={FISH_COLOURS.highProtection} t="High protection" dashed />
               <Key c={FISH_COLOURS.taupo} t="Taupō Fishery" line dashed />
-            </LayerRow>
+            </KeyRow>}
+            {wind && <KeyRow label="Wind"><span className="key">Colours show km/h; white streaks drift downwind.</span></KeyRow>}
+            {sun && <KeyRow label="Sun"><span className="key">Orange arc: the sun’s path; dashed lines: rise and set.</span></KeyRow>}
+            <p className="lp-help">Turn layers on and off with the buttons along the bottom of the map.</p>
           </div>
           <div className="lp-section lp-pins">
             <span className="key"><i className="sym-circle" />Campsite</span>
@@ -847,16 +862,12 @@ export function MapView({ sites, closedIds, selectedId, focus, origin, onSelect,
   );
 }
 
-function LayerRow({ label, sub, on, onClick, children }: { label: string; sub: string; on: boolean; onClick: () => void; children: ReactNode }) {
-  return (
-    <div className={'lp-row' + (on ? ' on' : '')}>
-      <button className="lp-toggle" aria-pressed={on} onClick={onClick}>
-        <span className="lp-check" aria-hidden="true">{on ? '✓' : ''}</span>
-        <span><b>{label}</b><small>{sub}</small></span>
-      </button>
-      {on && <div className="lp-keys">{children}</div>}
-    </div>
-  );
+function StripBtn({ label, title, on, onClick }: { label: string; title?: string; on: boolean; onClick: () => void }) {
+  return <button className={'strip-btn' + (on ? ' on' : '')} aria-pressed={on} onClick={onClick} title={title ?? label}>{label}</button>;
+}
+
+function KeyRow({ label, children }: { label: string; children: ReactNode }) {
+  return <div className="lp-keyrow"><b>{label}</b><div className="lp-keys">{children}</div></div>;
 }
 
 function Key({ c, t, line, dashed, dotted }: { c: string; t: string; line?: boolean; dashed?: boolean; dotted?: boolean }) {

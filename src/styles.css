@@ -668,3 +668,25 @@ html, body { overflow-x: clip; }
 .map-hint.top { top: 15px; bottom: auto; left: 15px; transform: none; max-width: calc(100% - 90px); text-align: left; }
 .here-dot { background: #2f7de1; }
 .map-icon svg.finding { animation: live-pulse 1s infinite; }
+
+/* Layers as one-tap buttons along the bottom of the map (Dec 2026). Scrolls sideways on a narrow phone. */
+.layer-strip {
+  position: absolute; z-index: 1000; left: 12px; right: 12px; bottom: 34px;
+  display: flex; gap: 5px; overflow-x: auto; overscroll-behavior: contain; scrollbar-width: none; padding: 0 3px 3px 0;
+}
+.layer-strip::-webkit-scrollbar { display: none; }
+.strip-btn {
+  flex: 1 0 auto; min-height: 44px; padding: 0 8px; cursor: pointer;
+  background: var(--paper); color: var(--ink); border: 1px solid var(--ink); box-shadow: 2px 2px 0 var(--rule);
+  font-family: var(--font-map); font-weight: 700; font-size: 13px; letter-spacing: 0.04em; text-transform: uppercase;
+}
+@media (min-width: 760px) { .layer-strip { right: auto; max-width: calc(100% - 90px); } .strip-btn { flex: none; padding: 0 14px; font-size: 14px; } }
+.strip-btn.on { background: var(--ink); color: var(--paper); }
+.map-hint:not(.top) { bottom: 88px; }
+.lp-keyrow { padding: 4px 0; }
+.lp-keyrow b { display: block; font-family: var(--font-map); font-size: 14px; letter-spacing: 0.04em; }
+.lp-keyrow .lp-keys { padding: 2px 0 4px; }
+
+/* Map only: the header, tabs and search step aside and the map fills the screen. */
+.map-only header.wrap, .map-only .controls { display: none; }
+.map-only .map-shell { height: 100dvh !important; }
