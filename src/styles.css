@@ -671,7 +671,7 @@ html, body { overflow-x: clip; }
 
 /* Layers as one-tap buttons along the bottom of the map (Dec 2026). Scrolls sideways on a narrow phone. */
 .layer-strip {
-  position: absolute; z-index: 1000; left: 12px; right: 12px; bottom: 34px;
+  position: absolute; z-index: 1000; left: 12px; right: 12px; bottom: 42px;
   display: flex; gap: 5px; overflow-x: auto; overscroll-behavior: contain; scrollbar-width: none; padding: 0 3px 3px 0;
 }
 .layer-strip::-webkit-scrollbar { display: none; }
