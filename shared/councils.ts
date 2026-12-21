@@ -20,6 +20,8 @@ import { hydrateSite } from './normalise.js';
 // - Porirua: poriruacity.govt.nz camping page (the 2025 bylaw wasn't adopted, June 2025, so existing sites stand).
 // - Masterton: mstn.govt.nz freedom camping page. Carterton: Freedom Camping Bylaw 2023. South Wairarapa: Freedom
 //   Camping Bylaw 2024 (final draft, March 2024), only the spots we could pin. Wairarapa pins from Rankers.
+// - Hastings: hastingsdc.govt.nz overnight parking page. Napier: napier.govt.nz freedom camping page (bylaw 1 July 2025).
+//   Central Hawke's Bay: Freedom Camping Bylaw June 2024, schedule 2. Pins from Rankers; spots without one left out.
 
 export interface CouncilInfo {
   /** matched against the land manager's name, e.g. "Taupo District Council" */
@@ -115,6 +117,24 @@ export const COUNCILS: CouncilInfo[] = [
     page: 'https://swdc.govt.nz/freedom-camping/',
     note: 'South Wairarapa District Council’s 2024 bylaw allows camping at seven coastal and lake reserves (up to 28 nights in 12 months) and self-contained vehicles in Featherston, Greytown and Martinborough (3 nights in 4 weeks). Most of the coast is banned. Some are on the map.',
   },
+  {
+    match: /hastings/i,
+    name: 'Hastings District Council',
+    page: 'https://www.hastingsdc.govt.nz/services/parking/overnight-parking-for-self-contained-vehicles/',
+    note: 'Hastings District Council allows self-contained vehicles at seven listed sites (e.g. Clifton Road, Haumoana Domain, Puketapu Domain), up to 2 nights a month each. They’re on the map, except Eastbourne Street carpark in town.',
+  },
+  {
+    match: /napier/i,
+    name: 'Napier City Council',
+    page: 'https://www.napier.govt.nz/napier/freedom-camping/information/',
+    note: 'Napier City Council allows self-contained vehicles at four carparks (Pump Track, Perfume Point, northern Marine Parade and the National Aquarium) and bans it at Westshore and in the shopping areas. Some are on the map.',
+  },
+  {
+    match: /central hawke/i,
+    name: 'Central Hawke’s Bay District Council',
+    page: 'https://chbdc.govt.nz/freedom-camping',
+    note: 'Central Hawke’s Bay District Council’s 2024 bylaw allows self-contained vehicles at Kairakau, Aramoana, Ongaonga and a few other spots, and tents at Pourerere (permit in summer) and Te Paerahi. Some are on the map.',
+  },
 ];
 
 export function councilFor(managedBy: string | null | undefined): CouncilInfo | null {
@@ -135,6 +155,9 @@ const PORIRUA = council('Porirua City Council');
 const MASTERTON = council('Masterton District Council');
 const CARTERTON = council('Carterton District Council');
 const SWDC = council('South Wairarapa District Council');
+const HASTINGS = council('Hastings District Council');
+const NAPIER = council('Napier City Council');
+const CHBDC = council('Central Hawke’s Bay District Council');
 
 /** Who can stay. `any`: any vehicle or a tent. `sc`: certified self-contained vehicles only. */
 type Who = 'any' | 'sc';
@@ -202,6 +225,11 @@ const PCC = { ...WLG, council: PORIRUA };
 const PCC_RULE = 'Up to 3 nights a calendar month. Vehicles under 7.5 m. Move on if asked during events.';
 const SWDC_COAST = { region: 'Wellington', council: SWDC, who: 'any' as Who, dogs: 'no' as Site['dogs'] };
 const SWDC_RULE = 'Up to 28 nights in any 12 months.';
+const HDC_HB = { region: 'Hawke’s Bay', council: HASTINGS, who: 'sc' as Who, dogs: 'yes' as Site['dogs'] };
+const HDC_HB_RULE = 'Up to 2 nights a month. Dogs on a lead, no fires, generators only 8am to 8pm for up to 2 hours, 3 m between vehicles.';
+const NCC = { region: 'Hawke’s Bay', council: NAPIER, who: 'sc' as Who };
+const CHB = { region: 'Hawke’s Bay', council: CHBDC, who: 'sc' as Who };
+const CHB_RULE = 'Leave by noon, then a week before you come back. Up to 3 vehicles.';
 const MDC_SIGNS = 'Parts of some reserves are off limits: camp only where the signs allow.';
 
 /** Spots the councils list themselves. */
@@ -528,5 +556,51 @@ export const COUNCIL_SITES: Site[] = [
     ...SWDC_COAST, place: '3111 Cape Palliser Road, opposite Ngawi',
     facilityList: ['Toilet (long drop)'], facilities: { toilets: true },
     rules: [SWDC_RULE],
+  }),
+
+  // Hastings District Council (self-contained only)
+  spot('hdc-hb-evers-swindell', 'Evers-Swindell Reserve', -39.5811254, 176.9173479, {
+    ...HDC_HB, place: 'Clive River, Clive', ...toilets('Toilets'),
+    rules: [HDC_HB_RULE, 'Only on the council part at the playground end of the sealed carpark, not past the boat ramp.', 'Floods in heavy rain or very high tides.'],
+  }),
+  spot('hdc-hb-clifton-road', 'Clifton Road Reserve', -39.619177, 176.9606495, {
+    ...HDC_HB, place: 'Between Haumoana and Te Awanga', ...toilets('Toilets'), rules: [HDC_HB_RULE],
+  }),
+  spot('hdc-hb-haumoana', 'Haumoana Domain', -39.6002654, 176.9463587, {
+    ...HDC_HB, place: 'Tukituki River mouth, Haumoana', ...toilets('Toilets'), rules: [HDC_HB_RULE],
+  }),
+  spot('hdc-hb-pakowhai', 'Pakowhai Country Park Carpark', -39.5992404, 176.871686, {
+    ...HDC_HB, place: 'About 3 km north of Hastings',
+    rules: [HDC_HB_RULE, 'Only in the council carpark: the park itself is regional council land where camping is banned. No toilets.'],
+  }),
+  spot('hdc-hb-puketapu', 'Puketapu Domain', -39.5084777, 176.7831516, {
+    ...HDC_HB, place: 'Tutaekuri River, Puketapu',
+    facilityList: ['Toilets', 'Playground', 'Barbecues', 'Bore water (not for drinking)'], facilities: { toilets: true, water: true },
+    rules: [HDC_HB_RULE, 'Closed (gate shut) when the ground is sodden, usually mid-winter.'],
+  }),
+  spot('hdc-hb-dartmoor-bridge', 'Dartmoor Bridge Reserve', -39.4805268, 176.6977501, {
+    ...HDC_HB, place: 'Dartmoor Road, Mangaone River', rules: [HDC_HB_RULE, 'No toilets.'],
+  }),
+
+  // Napier City Council (self-contained only)
+  spot('ncc-pump-track', 'Pump Track Carpark', -39.5093142, 176.9184386, {
+    ...NCC, place: 'Ellison Street, Marine Parade, Napier', rules: ['Up to 3 nights.'],
+  }),
+  spot('ncc-perfume-point', 'Te Karaka (Perfume Point) Carpark', -39.4779353, 176.8960904, {
+    ...NCC, place: 'Ahuriri, Napier', rules: ['Up to 2 nights, 4 vehicles, in the signed spaces only.'],
+  }),
+
+  // Central Hawke's Bay District Council: bylaw schedule 2 (self-contained only)
+  spot('chb-kairakau', 'Kairakau Beach Reserve', -39.9385009, 176.93151, {
+    ...CHB, place: 'Roadside, beach side, Kairakau', ...toilets('Public toilets'),
+    rules: ['Up to 3 nights.', CHB_RULE, 'Other Kairakau reserves are off limits.'],
+  }),
+  spot('chb-aramoana', 'Aramoana Shoal Beach Reserve Carpark', -40.1459208, 176.8441021, {
+    ...CHB, place: 'Aramoana', ...toilets('Public toilets'),
+    rules: ['1 night, in the 3 marked carparks.', CHB_RULE],
+  }),
+  spot('chb-ongaonga', 'Ongaonga Museum Reserve Carpark', -39.9119482, 176.4161468, {
+    ...CHB, place: 'Ongaonga', ...toilets('Public toilets'),
+    rules: ['1 night.', CHB_RULE],
   }),
 ];
