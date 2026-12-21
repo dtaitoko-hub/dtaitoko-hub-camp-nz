@@ -732,6 +732,7 @@ export function MapView({ sites, closedIds, selectedId, focus, origin, onSelect,
 
   return (
     <div className="map-shell" hidden={!visible}>
+      <div className="map-frame">
       <div ref={el} className="map" role="application" aria-label="Map of campsites and huts" />
 
       <div className="map-tools">
@@ -760,15 +761,9 @@ export function MapView({ sites, closedIds, selectedId, focus, origin, onSelect,
         </button>
       </div>
 
-      {(wind || sun) && (
-        <div className="map-bars">
-          {wind && <WindLayer map={ready ? map.current : null} visible={visible} beforeLayer="hunt-fill" here={picked && { lat: picked.lat, lon: picked.lon, name: picked.name }} />}
-          {sun && <SunLayer map={ready ? map.current : null} point={picked ? { lat: picked.lat, lon: picked.lon, label: picked.name } : origin ? { lat: origin.lat, lon: origin.lon, label: (origin as { label?: string }).label ?? 'your location' } : null} />}
-        </div>
-      )}
 
       {here.msg && !panel && <div className="map-hint top" role="status">{here.msg}</div>}
-      {hint && !here.msg && !note && !card && !panel && <div className={'map-hint' + (wind || sun ? '' : ' top')}>{hint}</div>}
+      {hint && !here.msg && !note && !card && !panel && <div className="map-hint top">{hint}</div>}
 
       {!note && !panel && !card && (
         <div className="layer-strip" role="group" aria-label="Show on the map">
@@ -856,6 +851,15 @@ export function MapView({ sites, closedIds, selectedId, focus, origin, onSelect,
               onMarkAtRef.current(p.lat, p.lng);
             }}>Mark this spot</button>
           )}
+        </div>
+      )}
+      </div>
+
+      {/* Wind and sun details sit under the map, so they never cover it. */}
+      {(wind || sun) && (
+        <div className="map-bars">
+          {wind && <WindLayer map={ready ? map.current : null} visible={visible} beforeLayer="hunt-fill" here={picked && { lat: picked.lat, lon: picked.lon, name: picked.name }} />}
+          {sun && <SunLayer map={ready ? map.current : null} point={picked ? { lat: picked.lat, lon: picked.lon, label: picked.name } : origin ? { lat: origin.lat, lon: origin.lon, label: (origin as { label?: string }).label ?? 'your location' } : null} />}
         </div>
       )}
     </div>

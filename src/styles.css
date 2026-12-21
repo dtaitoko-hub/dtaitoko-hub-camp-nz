@@ -690,3 +690,14 @@ html, body { overflow-x: clip; }
 /* Map only: the header, tabs and search step aside and the map fills the screen. */
 .map-only header.wrap, .map-only .controls { display: none; }
 .map-only .map-shell { height: 100dvh !important; }
+
+/* Wind and sun details under the map (Dec 2026): the map frame shrinks to make room, so nothing covers the map. */
+.map-shell:not([hidden]) { display: flex; flex-direction: column; }
+.map-frame { position: relative; flex: 1 1 auto; min-height: 0; }
+.map-shell > .map-bars {
+  position: static; flex: none; max-width: none; max-height: 45%; margin: 0 7px 7px; overflow-y: auto;
+  display: flex; flex-direction: column; gap: 0; border: 1.5px solid var(--ink); border-top: 0;
+}
+.map-shell > .map-bars .map-bar { box-shadow: none; border: 0; padding: 6px 8px; }
+.map-shell > .map-bars .map-bar + .map-bar { border-top: 1px solid var(--rule); }
+@media (min-width: 760px) { .map-shell > .map-bars { flex-direction: row; } .map-shell > .map-bars .map-bar { flex: 1; min-width: 0; } .map-shell > .map-bars .map-bar + .map-bar { border-top: 0; border-left: 1px solid var(--rule); } }
