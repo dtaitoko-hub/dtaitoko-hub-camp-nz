@@ -102,7 +102,7 @@ export function CreditsPage() {
       <p>
         The brown tent pins are freedom camping spots (and a few council campgrounds) that councils list themselves. There’s no
         national list, so we gather them council by council from each council’s own website and bylaw. So far: Taupō (public map
-        data, November 2026), and Manawatū, Horowhenua, Palmerston North, Whanganui and Tararua (council websites and bylaws, December 2026). Some
+        data, November 2026), and Manawatū, Horowhenua, Palmerston North, Whanganui, Tararua and the Wellington region (council websites and bylaws, December 2026). Some
         pins were placed from Rankers where the council gives no map. The rules for each spot are the council’s: follow its page and the signs.
       </p>
 

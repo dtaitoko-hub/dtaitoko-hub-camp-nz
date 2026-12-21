@@ -14,7 +14,12 @@ import { hydrateSite } from './normalise.js';
 // - Rangitīkei: no bylaw and no listed spots (council note only).
 // - Whanganui: Freedom Camping Bylaw 2025 (in force 1 November 2025), table 1. Pins from Rankers.
 // - Tararua: Freedom Camping Bylaw 2025 (in force 15 September 2025), schedule 2. Only the spots we could pin
-//   (from Rankers) are in so far; Ākitio, Alfredton, Norsewood, Four Mile Bush, Mangatainoka and the town carparks aren't yet.
+//   (from Rankers) are in so far; Ākitio, Norsewood, Four Mile Bush, Mangatainoka and the town carparks aren't yet.
+// - Wellington City: wellington.govt.nz camping page and responsible camping brochure.
+// - Kāpiti Coast: kapiticoast.govt.nz freedom camping page (Freedom Camping Bylaw). Only spots we could pin.
+// - Porirua: poriruacity.govt.nz camping page (the 2025 bylaw wasn't adopted, June 2025, so existing sites stand).
+// - Masterton: mstn.govt.nz freedom camping page. Carterton: Freedom Camping Bylaw 2023. South Wairarapa: Freedom
+//   Camping Bylaw 2024 (final draft, March 2024), only the spots we could pin. Wairarapa pins from Rankers.
 
 export interface CouncilInfo {
   /** matched against the land manager's name, e.g. "Taupo District Council" */
@@ -74,6 +79,42 @@ export const COUNCILS: CouncilInfo[] = [
     page: 'https://www.tararuadc.govt.nz/publications/bylaws-and-policies',
     note: 'Tararua District Council’s 2025 bylaw lets any vehicle stay up to 5 nights in 30 days at listed reserves (e.g. Ferry Reserve Woodville, Makuri Domain) and bans it at cemeteries and playgrounds. Some are on the map; check the bylaw for the rest.',
   },
+  {
+    match: /wellington city/i,
+    name: 'Wellington City Council',
+    page: 'https://wellington.govt.nz/recreation/outdoors/camping-in-wellington',
+    note: 'Wellington City Council allows self-contained vehicles at Evans Bay Marina and Te Kopahou (Ōwhiro Bay) carparks, up to 4 nights a calendar month, plus a paid site at Barnett Street. Camping is banned in reserves, coastal areas and sports field carparks. They’re on the map.',
+  },
+  {
+    match: /k[aā]piti/i,
+    name: 'Kāpiti Coast District Council',
+    page: 'https://www.kapiticoast.govt.nz/explore-kapiti/recreation/freedom-camping/',
+    note: 'Kāpiti Coast District Council allows self-contained vehicles (most up to 8 m) at about 13 listed carparks and reserves, usually 2 nights (1 night in summer). Some are on the map; check the council’s list for the rest.',
+  },
+  {
+    match: /porirua/i,
+    name: 'Porirua City Council',
+    page: 'https://poriruacity.govt.nz/discover-porirua/stay-here/camping-and-campervans',
+    note: 'Porirua City Council allows self-contained vehicles (under 7.5 m, except Ngāti Toa Domain) at a few listed spots, up to 3 nights a calendar month. Some are on the map.',
+  },
+  {
+    match: /masterton/i,
+    name: 'Masterton District Council',
+    page: 'https://www.mstn.govt.nz/recreation/camping/freedom-camping',
+    note: 'Masterton District Council lists Henley Lake (off Colombo Road) for self-contained vehicles, up to 2 nights. It’s on the map.',
+  },
+  {
+    match: /carterton/i,
+    name: 'Carterton District Council',
+    page: 'https://cdc.govt.nz/document-category/bylaws/district-bylaws',
+    note: 'Carterton District Council’s 2023 bylaw allows camping at Kokotau, Gladstone and The Cliffs reserves, and self-contained vehicles elsewhere outside the town centre (up to 3 nights in one place). Gladstone Reserve is on the map.',
+  },
+  {
+    match: /south wairarapa/i,
+    name: 'South Wairarapa District Council',
+    page: 'https://swdc.govt.nz/freedom-camping/',
+    note: 'South Wairarapa District Council’s 2024 bylaw allows camping at seven coastal and lake reserves (up to 28 nights in 12 months) and self-contained vehicles in Featherston, Greytown and Martinborough (3 nights in 4 weeks). Most of the coast is banned. Some are on the map.',
+  },
 ];
 
 export function councilFor(managedBy: string | null | undefined): CouncilInfo | null {
@@ -88,6 +129,12 @@ const HOROWHENUA = council('Horowhenua District Council');
 const PNCC = council('Palmerston North City Council');
 const WHANGANUI = council('Whanganui District Council');
 const TARARUA = council('Tararua District Council');
+const WCC = council('Wellington City Council');
+const KAPITI = council('Kāpiti Coast District Council');
+const PORIRUA = council('Porirua City Council');
+const MASTERTON = council('Masterton District Council');
+const CARTERTON = council('Carterton District Council');
+const SWDC = council('South Wairarapa District Council');
 
 /** Who can stay. `any`: any vehicle or a tent. `sc`: certified self-contained vehicles only. */
 type Who = 'any' | 'sc';
@@ -148,6 +195,13 @@ const PN = { council: PNCC, region: 'Manawatū-Whanganui' };
 const WDC = { council: WHANGANUI, region: 'Manawatū-Whanganui', who: 'sc' as Who };
 const TDC = { council: TARARUA, region: 'Manawatū-Whanganui' };
 const WDC_NIGHTS = 'nights in any four weeks';
+const WLG = { region: 'Wellington', who: 'sc' as Who };
+const KCDC = { ...WLG, council: KAPITI };
+const KCDC_RULE = 'Up to 2 nights (1 night from 1 December to the end of February), then not back for 28 days. Vehicles up to 8 m.';
+const PCC = { ...WLG, council: PORIRUA };
+const PCC_RULE = 'Up to 3 nights a calendar month. Vehicles under 7.5 m. Move on if asked during events.';
+const SWDC_COAST = { region: 'Wellington', council: SWDC, who: 'any' as Who, dogs: 'no' as Site['dogs'] };
+const SWDC_RULE = 'Up to 28 nights in any 12 months.';
 const MDC_SIGNS = 'Parts of some reserves are off limits: camp only where the signs allow.';
 
 /** Spots the councils list themselves. */
@@ -400,5 +454,79 @@ export const COUNCIL_SITES: Site[] = [
     ...TDC, who: 'sc', place: '60 Ngapaeruru Road, Waitahora (east of Dannevirke)',
     intro: 'Bush reserve with a walk to a river gorge. No toilets or water.',
     rules: ['The bylaw sets no night limit here.'],
+  }),
+
+  // Tararua: Alfredton (pin from Rankers)
+  spot('tdc-alfredton', 'Alfredton Community Centre and Domain', -40.6851743, 175.856139, {
+    ...TDC, who: 'any', place: '15320 Route 52, Alfredton',
+    rules: ['Up to 5 nights in any 30 days.'],
+  }),
+
+  // Wellington City Council
+  spot('wcc-evans-bay', 'Evans Bay Marina Carpark', -41.3119727, 174.796358, {
+    ...WLG, council: WCC, place: 'Evans Bay Parade, Hataitai',
+    rules: ['Up to 4 nights a calendar month, in the 51 marked freedom camping spaces. If they’re full, park on the street instead.', 'Leave by 4pm on the day you go.'],
+  }),
+  spot('wcc-te-kopahou', 'Te Kopahou Visitor Centre Carpark', -41.3481785, 174.7491162, {
+    ...WLG, council: WCC, place: 'End of Ōwhiro Bay Parade, Ōwhiro Bay',
+    rules: ['Up to 4 nights a calendar month, in the 16 marked spaces. Not for vehicles over 7 m.', 'Leave by 4pm on the day you go.'],
+  }),
+  spot('wcc-barnett-street', 'Barnett Street Carpark', -41.2911356, 174.7830113, {
+    ...WLG, council: WCC, place: 'Wellington waterfront, Te Aro', free: false,
+    feeNote: '$30 per 24 hours (council page).',
+    rules: ['No overnight parking on Saturdays (Sunday market).'],
+  }),
+
+  // Kāpiti Coast District Council
+  spot('kcdc-field-way', 'Field Way Reserve and North Carpark', -40.8594608, 175.0297665, {
+    ...KCDC, place: 'Field Way, Waikanae Beach', rules: [KCDC_RULE, 'Two vehicles in the carpark and two at the reserve.'],
+  }),
+  spot('kcdc-waimea-road', 'Waimea Road Beach Carpark', -40.8645078, 175.0186728, {
+    ...KCDC, place: 'Waimea Road, Waikanae Beach',
+    rules: ['Up to 2 nights, then not back for 28 days. Up to 3 vehicles, up to 10 m.'],
+  }),
+  spot('kcdc-waikanae-park', 'Waikanae Park', -40.8743483, 175.0496577, {
+    ...KCDC, place: 'Park Avenue, Waikanae',
+    rules: ['Up to 2 nights, then not back for 14 days. Up to 2 vehicles, up to 8 m.'],
+  }),
+  spot('kcdc-marine-parade-62', 'Marine Parade Carpark (opposite 62)', -40.8966792, 174.9780106, {
+    ...KCDC, place: 'Marine Parade, Paraparaumu Beach', rules: [KCDC_RULE, 'Up to 3 vehicles.'],
+  }),
+  spot('kcdc-marine-parade-68', 'Marine Parade Carpark (opposite 68)', -40.8974253, 174.9778818, {
+    ...KCDC, place: 'Marine Parade, Paraparaumu Beach', rules: [KCDC_RULE, 'Up to 3 vehicles.'],
+  }),
+
+  // Porirua City Council
+  spot('pcc-ngati-toa-domain', 'Ngāti Toa Domain', -41.0977333, 174.8652833, {
+    ...PCC, place: 'Mana Esplanade, Mana',
+    rules: ['Up to 3 nights a calendar month. Large vehicles are fine here.'],
+  }),
+  spot('pcc-onepoto', 'Onepoto Esplanade Reserve', -41.1137303, 174.8445438, {
+    ...PCC, place: 'Porirua Harbour, Titahi Bay', rules: [PCC_RULE, 'Up to 3 motorhomes a night.'],
+  }),
+  spot('pcc-motukaraka', 'Motukaraka Point Reserve', -41.091999, 174.8989176, {
+    ...PCC, place: 'Grays Road, Pāuatahanui Inlet', rules: [PCC_RULE, 'Up to 3 motorhomes a night.'],
+  }),
+
+  // Wairarapa
+  spot('mdc-mstn-henley-lake', 'Henley Lake', -40.9493235, 175.6799983, {
+    region: 'Wellington', council: MASTERTON, who: 'sc', place: 'Off Colombo Road, Masterton',
+    facilityList: ['Public toilets', 'Picnic tables'], facilities: { toilets: true },
+    rules: ['Up to 2 nights.'],
+  }),
+  spot('cdc-gladstone-reserve', 'Gladstone Reserve', -41.0716696, 175.628755, {
+    region: 'Wellington', council: CARTERTON, who: 'any', place: 'Gladstone Road, near Carterton',
+    rules: ['Up to 21 nights in any 12 months, in the marked camping area only.', 'Check with the council whether you need a permit before you stay.'],
+  }),
+  spot('swdc-te-awaiti', 'Te Awaiti Reserve', -41.4830255, 175.5747296, {
+    ...SWDC_COAST, place: '639 Te Awaiti Road, Oterei River mouth',
+    facilityList: ['Toilet (long drop)'], facilities: { toilets: true },
+    intro: 'Low-lying coastal reserve that can flood in storms.',
+    rules: [SWDC_RULE],
+  }),
+  spot('swdc-ngawi', 'Ngawi Reserve', -41.5884111, 175.2338335, {
+    ...SWDC_COAST, place: '3111 Cape Palliser Road, opposite Ngawi',
+    facilityList: ['Toilet (long drop)'], facilities: { toilets: true },
+    rules: [SWDC_RULE],
   }),
 ];

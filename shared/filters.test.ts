@@ -84,9 +84,9 @@ describe('council freedom camping spots', () => {
     const f = (ticks: Record<string, boolean>) => applyFilters(COUNCIL_SITES, { ...EMPTY_FILTERS, ticks });
     expect(f({ campsites: true })).toHaveLength(n);
     expect(f({ huts: true })).toHaveLength(0);
-    // Putai Ngahere (paid in summer) and Ashhurst Domain (campground) aren't free
+    // Putai Ngahere (paid in summer), Ashhurst Domain (campground) and Barnett Street (paid) aren't free
     expect(f({ free: true, driveIn: true }).map((s) => s.id)).not.toContain('council-pncc-ashhurst-domain');
-    expect(f({ free: true, driveIn: true })).toHaveLength(n - 2);
+    expect(f({ free: true, driveIn: true })).toHaveLength(n - 3);
   });
   it('have unique ids, sit in New Zealand and carry their rules', async () => {
     const { COUNCIL_SITES } = await import('./councils.js');
