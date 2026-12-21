@@ -714,7 +714,7 @@ export function MapView({ sites, closedIds, selectedId, focus, origin, onSelect,
   };
 
   const toggle = (k: Overlay) => setOn((o) => ({ ...o, [k]: !o[k] }));
-  const activeCount = Object.values(on).filter(Boolean).length + (wind ? 1 : 0) + (sun ? 1 : 0);
+  const activeCount = Object.values(on).filter(Boolean).length;
   const picked = selectedId ? sites.find((s) => s.id === selectedId) ?? null : null;
   const hint =
     on.access && zoom < OVERVIEW_MIN_ZOOM ? 'Zoom in to see public access land.'
@@ -732,6 +732,16 @@ export function MapView({ sites, closedIds, selectedId, focus, origin, onSelect,
         <button className={'map-icon' + (activeCount ? ' active' : '')} onClick={() => setPanel((v) => !v)} aria-expanded={panel} aria-label="Map layers">
           <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 3 2 8l10 5 10-5-10-5zm-7.6 8.8L2 13l10 5 10-5-2.4-1.2L12 15.6 4.4 11.8zm0 4.9L2 18l10 5 10-5-2.4-1.3L12 20.5l-7.6-3.8z" fill="currentColor" /></svg>
           {activeCount > 0 && <span className="badge">{activeCount}</span>}
+        </button>
+        <button className={'map-icon' + (wind ? ' on' : '')} aria-pressed={wind} onClick={() => setWind((v) => !v)} aria-label="Wind forecast" title="Wind forecast">
+          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+            <path d="M3 8h10a3 3 0 1 0-3-3M3 12h15a3 3 0 1 1-3 3M3 16h8" />
+          </svg>
+        </button>
+        <button className={'map-icon' + (sun ? ' on' : '')} aria-pressed={sun} onClick={() => setSun((v) => !v)} aria-label="Sun path" title="Sun path">
+          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+            <circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+          </svg>
         </button>
         {LINZ_API_KEY && (
           <button className={'map-icon text' + (threeD ? ' on' : '')} aria-pressed={threeD} onClick={() => setThreeD((v) => !v)} aria-label="3D terrain">3D</button>
@@ -794,12 +804,6 @@ export function MapView({ sites, closedIds, selectedId, focus, origin, onSelect,
             <LayerRow label="Fishing" sub="Marine reserves, Taupō Fishery, rules" on={on.fishing} onClick={() => toggle('fishing')}>
               <Key c={FISH_COLOURS.reserve} t="Marine reserve: no fishing" /><Key c={FISH_COLOURS.highProtection} t="High protection" dashed />
               <Key c={FISH_COLOURS.taupo} t="Taupō Fishery" line dashed />
-            </LayerRow>
-            <LayerRow label="Wind" sub="Animated forecast for the next 3 days" on={wind} onClick={() => setWind((v) => !v)}>
-              <span className="key">Colours show wind speed in km/h; white streaks drift downwind. Controls are at the top of the map.</span>
-            </LayerRow>
-            <LayerRow label="Sun path" sub="Sunrise, sunset and solar panel angle" on={sun} onClick={() => setSun((v) => !v)}>
-              <span className="key">Drawn at the picked site, or your location. Orange arc: the sun’s path; dashed lines: where it rises and sets.</span>
             </LayerRow>
           </div>
           <div className="lp-section lp-pins">
