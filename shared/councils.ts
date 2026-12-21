@@ -12,6 +12,9 @@ import { hydrateSite } from './normalise.js';
 // - Horowhenua: Freedom Camping Bylaw 2023, schedules 2 and 3. Pins from each reserve's council page.
 // - Palmerston North: pncc.govt.nz Camping in Palmerston North. Pins from the council's reserve pages.
 // - Rangitīkei: no bylaw and no listed spots (council note only).
+// - Whanganui: Freedom Camping Bylaw 2025 (in force 1 November 2025), table 1. Pins from Rankers.
+// - Tararua: Freedom Camping Bylaw 2025 (in force 15 September 2025), schedule 2. Only the spots we could pin
+//   (from Rankers) are in so far; Ākitio, Alfredton, Norsewood, Four Mile Bush, Mangatainoka and the town carparks aren't yet.
 
 export interface CouncilInfo {
   /** matched against the land manager's name, e.g. "Taupo District Council" */
@@ -59,6 +62,18 @@ export const COUNCILS: CouncilInfo[] = [
     page: 'https://www.pncc.govt.nz/Parks-recreation/Camping-in-Palmerston-North',
     note: 'Palmerston North City Council lets self-contained campervans stay up to three nights at Ahimate Reserve and park at 82 Campbell Street. Ashhurst Domain is a paid council campground. They’re on the map.',
   },
+  {
+    match: /wh?anganui district/i,
+    name: 'Whanganui District Council',
+    page: 'https://www.whanganui.govt.nz/Services/Freedom-Camping',
+    note: 'Whanganui District Council allows self-contained vehicles at six spots (Castlecliff Beach, Westmere Lake, Mowhanau lookout and three in town) and bans freedom camping along the Whanganui River Road and in the town centre. They’re on the map.',
+  },
+  {
+    match: /tararua/i,
+    name: 'Tararua District Council',
+    page: 'https://www.tararuadc.govt.nz/publications/bylaws-and-policies',
+    note: 'Tararua District Council’s 2025 bylaw lets any vehicle stay up to 5 nights in 30 days at listed reserves (e.g. Ferry Reserve Woodville, Makuri Domain) and bans it at cemeteries and playgrounds. Some are on the map; check the bylaw for the rest.',
+  },
 ];
 
 export function councilFor(managedBy: string | null | undefined): CouncilInfo | null {
@@ -71,6 +86,8 @@ const TAUPO = council('Taupō District Council');
 const MANAWATU = council('Manawatū District Council');
 const HOROWHENUA = council('Horowhenua District Council');
 const PNCC = council('Palmerston North City Council');
+const WHANGANUI = council('Whanganui District Council');
+const TARARUA = council('Tararua District Council');
 
 /** Who can stay. `any`: any vehicle or a tent. `sc`: certified self-contained vehicles only. */
 type Who = 'any' | 'sc';
@@ -128,6 +145,9 @@ const TAUPO_SPOT = { council: TAUPO, region: 'Waikato', who: 'sc' as Who };
 const MDC = { council: MANAWATU, region: 'Manawatū-Whanganui' };
 const HDC = { council: HOROWHENUA, region: 'Manawatū-Whanganui', who: 'sc' as Who };
 const PN = { council: PNCC, region: 'Manawatū-Whanganui' };
+const WDC = { council: WHANGANUI, region: 'Manawatū-Whanganui', who: 'sc' as Who };
+const TDC = { council: TARARUA, region: 'Manawatū-Whanganui' };
+const WDC_NIGHTS = 'nights in any four weeks';
 const MDC_SIGNS = 'Parts of some reserves are off limits: camp only where the signs allow.';
 
 /** Spots the councils list themselves. */
@@ -338,5 +358,47 @@ export const COUNCIL_SITES: Site[] = [
     facilityList: ['Toilets', 'Showers (paid)', 'Small kitchen', 'Powered sites', 'Drinking fountain', 'Barbecues', 'Playground', 'River access'],
     facilities: { toilets: true, showers: true, power: true, drinkingWater: true, cookingShelter: true },
     rules: ['Council campground: no booking, find a spot and check in at the office.', 'Up to 28 days in any three months.', 'Dogs on a leash. No open fires.'],
+  }),
+
+  // Whanganui District Council: Freedom Camping Bylaw 2025, table 1 (self-contained only)
+  spot('wdc-castlecliff', 'Castlecliff Beach Carparks', -39.9394916, 174.9771574, {
+    ...WDC, place: 'Upper carparks by Duncan Pavilion, Castlecliff',
+    rules: [`Up to 4 ${WDC_NIGHTS}, in the marked freedom camping spaces.`],
+  }),
+  spot('wdc-westmere-lake', 'Westmere Lake Carpark', -39.8972573, 175.0013849, {
+    ...WDC, place: 'Rapanui Road, Westmere',
+    rules: [`Up to 4 ${WDC_NIGHTS}, up to 5 vehicles.`],
+  }),
+  spot('wdc-mowhanau', 'Mowhanau Lookout Carpark', -39.8852442, 174.8990959, {
+    ...WDC, place: 'Mowhanau (Kai Iwi Beach)',
+    rules: [`Up to 2 ${WDC_NIGHTS}, up to 3 vehicles.`],
+  }),
+  spot('wdc-babbage-place', 'Babbage Place', -39.9149747, 175.0297852, {
+    ...WDC, place: 'Lower carpark by Great North Road, Whanganui',
+    rules: [`Up to 4 ${WDC_NIGHTS}, up to 4 vehicles.`, 'Only from 5pm to 10am.'],
+  }),
+  spot('wdc-jubilee-stadium', 'Jubilee Stadium Carpark', -39.9305936, 175.029922, {
+    ...WDC, place: 'Springvale Park, London Street, Whanganui',
+    rules: [`Up to 4 ${WDC_NIGHTS}, in the marked freedom camping spaces only.`, 'Camping anywhere else around the stadium is banned.'],
+  }),
+  spot('wdc-moutoa-quay', 'Moutoa Quay', -39.9342124, 175.0566301, {
+    ...WDC, place: 'Behind 13 Taupō Quay, Whanganui',
+    rules: [`Up to 4 ${WDC_NIGHTS}, up to 10 vehicles.`, 'Only from 5pm to 8am, and not on Friday nights (Saturday market).'],
+  }),
+
+  // Tararua District Council: Freedom Camping Bylaw 2025, schedule 2
+  spot('tdc-ferry-reserve', 'Ferry Reserve', -40.3345431, 175.8168768, {
+    ...TDC, who: 'any', place: 'Gorge Road, Woodville',
+    facilityList: ['Toilet (long drop)'], facilities: { toilets: true },
+    rules: ['Up to 5 nights in any 30 days.'],
+  }),
+  spot('tdc-makuri-domain', 'Makuri Domain', -40.5312276, 176.0161426, {
+    ...TDC, who: 'any', place: 'Titoki Road, Makuri',
+    rules: ['Up to 5 nights in any 30 days.'],
+  }),
+  spot('tdc-mangatoro', 'Mangatoro Scenic Reserve', -40.2675503, 176.2180818, {
+    ...TDC, who: 'sc', place: '60 Ngapaeruru Road, Waitahora (east of Dannevirke)',
+    intro: 'Bush reserve with a walk to a river gorge. No toilets or water.',
+    rules: ['The bylaw sets no night limit here.'],
   }),
 ];

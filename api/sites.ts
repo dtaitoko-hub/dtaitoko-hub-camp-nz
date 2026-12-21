@@ -21,7 +21,7 @@ export async function GET(): Promise<Response> {
     const body = compactJson({
       sites,
       fetched: new Date().toISOString(),
-      source: 'Department of Conservation: DOC Campsites and DOC Huts open data (CC BY 4.0); council camping spots from Taupō, Manawatū, Horowhenua and Palmerston North councils',
+      source: 'Department of Conservation: DOC Campsites and DOC Huts open data (CC BY 4.0); council camping spots from Taupō, Manawatū, Horowhenua, Palmerston North, Whanganui and Tararua councils',
     });
     return json(body, { raw: true, browser: 3600, edge: DAY });
   } catch (err) {
