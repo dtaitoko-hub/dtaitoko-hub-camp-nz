@@ -739,7 +739,8 @@ export function MapView({ sites, closedIds, selectedId, focus, origin, onSelect,
         {tools}
         <button className={'map-icon' + (mapOnly ? ' on' : '')} aria-pressed={mapOnly} onClick={() => setMapOnly((v) => !v)} aria-label={mapOnly ? 'Show the search and tabs again' : 'Map only'} title={mapOnly ? 'Exit map only' : 'Map only'}>
           <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            {mapOnly ? <path d="M9 3v6H3M15 3v6h6M9 21v-6H3M15 21v-6h6" /> : <path d="M3 9V3h6M21 9V3h-6M3 15v6h6M21 15v6h-6" />}
+            <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" />
+            {mapOnly && <path d="M4 4l16 16" />}
           </svg>
         </button>
         <button className={'map-icon' + (panel ? ' on' : '')} onClick={() => setPanel((v) => !v)} aria-expanded={panel} aria-label="Map style and key" title="Map style and key">
