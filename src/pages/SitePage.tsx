@@ -32,7 +32,7 @@ const FACILITY_ROWS: [keyof Facilities, string, Site['kind'] | null][] = [
 
 function dogText(s: Site): string {
   switch (s.dogs) {
-    case 'yes': return 'Dogs allowed (keep under control; check DOC page for leash rules)';
+    case 'yes': return s.kind === 'freedom' ? 'Dogs allowed (see the council’s rules above)' : 'Dogs allowed (keep under control; check DOC page for leash rules)';
     case 'permit': return 'Dogs only with a DOC permit';
     case 'no': return 'No dogs';
     default: return s.kind === 'freedom' ? 'Not stated: check the council page' : 'Not stated: check with DOC';
@@ -40,7 +40,9 @@ function dogText(s: Site): string {
 }
 
 function feeText(s: Site): string {
+  if (s.feeNote) return s.feeNote;
   if (s.free === true) return 'Free';
+  if (s.kind === 'freedom') return s.free === false ? 'Fees apply: see the council page' : 'Check the council page for fees';
   if (s.free === false) return 'Fees apply: see DOC page for current prices';
   return 'Check DOC page for fees';
 }
@@ -71,7 +73,7 @@ export function SitePage({ id }: { id: string }) {
     <div className="wrap">
       <Link href="/" className="back">‹ All campsites and huts</Link>
       <header className="site-head">
-        <span className="kind">{site.kind === 'freedom' ? 'Council freedom camping' : site.kind === 'hut' ? 'DOC hut' : 'DOC campsite'}{site.category ? ` · ${site.category}` : ''}</span>
+        <span className="kind">{site.kind === 'freedom' ? (site.campground ? 'Council campground' : 'Council freedom camping') : site.kind === 'hut' ? 'DOC hut' : 'DOC campsite'}{site.category ? ` · ${site.category}` : ''}</span>
         <h1>{site.name}</h1>
         <div className="muted">
           {[site.place, site.region, km != null ? `${formatDistance(km)} from ${origin!.label}` : null].filter(Boolean).join(' · ')}
@@ -82,8 +84,12 @@ export function SitePage({ id }: { id: string }) {
       {site.kind === 'freedom' ? (
         <section className="alert-box warn council-box" aria-labelledby="alerts-h">
           <h2 id="alerts-h">Council rules: read before you go</h2>
-          <p>Certified self-contained vehicles only (green warrant), unless the council says otherwise. Rules on how many nights you can stay, where to park and closures for events are set by {site.category ?? 'the council'}.</p>
-          <p style={{ margin: 0 }}>{site.docUrl ? <a href={site.docUrl} target="_blank" rel="noreferrer">Check the council’s freedom camping page</a> : 'Check the council’s freedom camping page'} and the signs on site.</p>
+          {site.rules?.length ? (
+            <ul className="council-rules">{site.rules.map((r, i) => <li key={i}>{r}</li>)}</ul>
+          ) : (
+            <p>Certified self-contained vehicles only (green warrant), unless the council says otherwise. Rules on how many nights you can stay, where to park and closures for events are set by {site.category ?? 'the council'}.</p>
+          )}
+          <p style={{ margin: 0 }}>Rules change: {site.docUrl ? <a href={site.docUrl} target="_blank" rel="noreferrer">check the council’s page</a> : 'check the council’s page'} and the signs on site before you stay.</p>
         </section>
       ) : closed || siteAlerts.length > 0 ? (
         <section className={'alert-box' + (closed ? '' : ' warn')} aria-labelledby="alerts-h">
@@ -128,7 +134,7 @@ export function SitePage({ id }: { id: string }) {
         <h2>Fees and booking</h2>
         <dl className="dl">
           <dt>Fees</dt><dd>{feeText(site)}</dd>
-          <dt>Booking</dt><dd>{site.kind === 'freedom' ? 'No booking: first come, first served' : site.bookable === true ? 'Book ahead with DOC' : site.bookable === false ? 'No booking: first come, first served' : 'Check DOC page'}</dd>
+          <dt>Booking</dt><dd>{site.kind === 'freedom' ? (site.rules?.some((r) => /permit/i.test(r)) ? 'Permit needed from the council: see the council page' : 'No booking: first come, first served') : site.bookable === true ? 'Book ahead with DOC' : site.bookable === false ? 'No booking: first come, first served' : 'Check DOC page'}</dd>
           {site.kind === 'hut' && site.bunks != null && <><dt>Bunks</dt><dd>{site.bunks}</dd></>}
           {site.kind === 'campsite' && (site.unpoweredSites || site.poweredSites) ? (
             <><dt>Sites</dt><dd>{[site.poweredSites ? `${site.poweredSites} powered` : null, site.unpoweredSites ? `${site.unpoweredSites} unpowered` : null].filter(Boolean).join(', ')}</dd></>
@@ -147,12 +153,12 @@ export function SitePage({ id }: { id: string }) {
         ) : (
           <>
             <ul className="facts">
-              {FACILITY_ROWS.filter(([, , kind]) => !kind || kind === site.kind).map(([k, label]) => {
+              {FACILITY_ROWS.filter(([, , kind]) => !kind || kind === (site.kind === 'freedom' ? 'campsite' : site.kind)).map(([k, label]) => {
                 const v = site.facilities[k];
                 return <li key={k} className={v === true ? 'yes' : v === false ? 'no' : 'unk'}>{label}</li>;
               })}
             </ul>
-            <p className="muted" style={{ fontSize: 14.5, marginTop: 8 }}>As DOC lists them: {site.facilityList.join('; ')}.</p>
+            <p className="muted" style={{ fontSize: 14.5, marginTop: 8 }}>As {site.kind === 'freedom' ? 'the council lists' : 'DOC lists'} them: {site.facilityList.join('; ')}.</p>
           </>
         )}
       </section>

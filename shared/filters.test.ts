@@ -77,13 +77,26 @@ describe('fold', () => {
 });
 
 describe('council freedom camping spots', () => {
-  it('are free, count as campsites, and are left out of huts', async () => {
+  it('count as campsites, are left out of huts, and are free unless the council charges', async () => {
     const { COUNCIL_SITES } = await import('./councils.js');
     const { applyFilters, EMPTY_FILTERS } = await import('./filters.js');
-    expect(COUNCIL_SITES).toHaveLength(3);
+    const n = COUNCIL_SITES.length;
     const f = (ticks: Record<string, boolean>) => applyFilters(COUNCIL_SITES, { ...EMPTY_FILTERS, ticks });
-    expect(f({ campsites: true })).toHaveLength(3);
+    expect(f({ campsites: true })).toHaveLength(n);
     expect(f({ huts: true })).toHaveLength(0);
-    expect(f({ free: true, driveIn: true })).toHaveLength(3);
+    // Putai Ngahere (paid in summer) and Ashhurst Domain (campground) aren't free
+    expect(f({ free: true, driveIn: true }).map((s) => s.id)).not.toContain('council-pncc-ashhurst-domain');
+    expect(f({ free: true, driveIn: true })).toHaveLength(n - 2);
+  });
+  it('have unique ids, sit in New Zealand and carry their rules', async () => {
+    const { COUNCIL_SITES } = await import('./councils.js');
+    expect(new Set(COUNCIL_SITES.map((s) => s.id)).size).toBe(COUNCIL_SITES.length);
+    for (const s of COUNCIL_SITES) {
+      expect(s.lat).toBeGreaterThan(-47.5); expect(s.lat).toBeLessThan(-34);
+      expect(s.lon).toBeGreaterThan(166); expect(s.lon).toBeLessThan(179);
+      expect(s.rules?.length).toBeGreaterThan(0);
+      expect(s.docUrl).toMatch(/^https:\/\//);
+    }
+    expect(COUNCIL_SITES.find((s) => s.name === 'Londons Ford')).toMatchObject({ category: 'Manawatū District Council', free: true });
   });
 });

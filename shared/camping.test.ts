@@ -38,7 +38,8 @@ describe('campingAnswer', () => {
     const a = campingAnswer(null, { public: true, group: 'Reserve', managedBy: 'Taupo District Council' });
     expect(a.detail).toContain('Reids Farm');
     expect(a.link).toBe('https://www.taupodc.govt.nz/recreation/freedom-camping');
-    expect(campingAnswer(null, councilReserve).link).toBeNull();
+    expect(campingAnswer(null, { public: true, group: 'Reserve', managedBy: 'Kapiti Coast District Council' }).link).toBeNull();
+    expect(campingAnswer(null, councilReserve).link).toContain('horowhenua.govt.nz');
   });
   it('private land: ask the landowner', () => {
     expect(campingAnswer(null, privateLand)).toMatchObject({ rule: 'ask', title: 'Ask the landowner' });
