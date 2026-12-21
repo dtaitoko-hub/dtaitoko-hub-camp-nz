@@ -525,6 +525,8 @@ a.item-main { color: inherit; text-decoration: none; display: block; }
 .sym-free { display: inline-block; width: 12px; height: 11px; background: #84541f; clip-path: polygon(50% 0, 100% 100%, 0 100%); }
 .sym-x.sym-free { background: var(--closed); }
 .council-box { border-left: 4px solid var(--contour); }
+.council-rules { margin: 0 0 10px; padding-left: 20px; }
+.council-rules li { margin: 4px 0; }
 
 /* Pack list */
 .pack-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; border-top: 1px solid var(--ink); border-bottom: 1px solid var(--ink); padding: 6px 0; margin: 12px 0 4px; }

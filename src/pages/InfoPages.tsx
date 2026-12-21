@@ -100,13 +100,15 @@ export function CreditsPage() {
 
       <h2>Council freedom camping</h2>
       <p>
-        The brown tent pins are freedom camping spots councils list themselves. So far that’s Taupō District Council’s three
-        spots, from the council’s public map data (checked November 2026). The rules for each spot are the council’s: follow its page and the signs.
+        The brown tent pins are freedom camping spots (and a few council campgrounds) that councils list themselves. There’s no
+        national list, so we gather them council by council from each council’s own website and bylaw. So far: Taupō (public map
+        data, November 2026), and Manawatū, Horowhenua, Palmerston North, Whanganui, Tararua, the Wellington region and Hawke’s Bay (council websites and bylaws, December 2026). Some
+        pins were placed from Rankers where the council gives no map. The rules for each spot are the council’s: follow its page and the signs.
       </p>
 
       <h2>What’s not here (yet)</h2>
       <p>
-        Most councils’ freedom camping sites aren’t in a national feed, so they aren’t included yet. Try{' '}
+        Other councils’ freedom camping spots aren’t included yet; we’re adding them region by region. Try{' '}
         <a href={LINKS.rankers} target="_blank" rel="noreferrer">Rankers</a> for those. Tracks, reviews and alerts on your phone may come later.
       </p>
       <p className="muted">DOC’s name and logo belong to DOC. {APP_NAME} isn’t made by or endorsed by DOC or Herenga ā Nuku.</p>

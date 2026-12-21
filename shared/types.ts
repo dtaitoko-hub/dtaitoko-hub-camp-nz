@@ -53,6 +53,12 @@ export interface Site {
   bunks: number | null;
   poweredSites: number | null;
   unpoweredSites: number | null;
+  /** council spots only: the council's rules for this spot, one per line */
+  rules?: string[];
+  /** council spots only: fees in the council's words, when there are any */
+  feeNote?: string;
+  /** council spots only: a council-run campground rather than a freedom camping spot */
+  campground?: boolean;
 }
 
 export interface Alert {

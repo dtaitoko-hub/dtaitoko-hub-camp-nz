@@ -278,7 +278,7 @@ function BackToTop() {
 
 /** "Basic hut", "Great Walk campsite": DOC's category plus the type, so the label tells you something. */
 function kindLabel(site: Site): string {
-  if (site.kind === 'freedom') return 'Council freedom camping';
+  if (site.kind === 'freedom') return site.campground ? 'Council campground' : 'Council freedom camping';
   const type = site.kind === 'hut' ? 'hut' : 'campsite';
   const cat = site.category?.replace(/\/Bivvy$/i, '').replace(/-Alpine$/i, ' alpine');
   if (site.kind === 'hut' && /bivvy/i.test(site.category ?? '')) return 'Basic hut or bivvy';
